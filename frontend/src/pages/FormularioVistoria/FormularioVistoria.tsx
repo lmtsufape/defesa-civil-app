@@ -14,8 +14,8 @@ import EtapaRevestimentos from './etapas/Etapa5';
 import EtapaConservacao from './etapas/Etapa6';
 import EtapaDestinos from './etapas/Etapa7';
 import EtapaIntervencoes from './etapas/Etapa8';
-import EtapaObservacao from './etapas/Etapa9';
-import EtapaRemocao from './etapas/Etapa10';
+import EtapaRemocao from './etapas/Etapa9';
+import EtapaObservacao from './etapas/Etapa10';
 import EtapaGrauRisco from './etapas/Etapa11';
 import EtapaConclusao from './etapas/Etapa12';
 import FormularioConcluido from './FormularioConcluido';
@@ -56,8 +56,8 @@ const ETAPAS_RENDERERS: Record<number, (ctx: EtapaRenderCtx) => ReactNode> = {
   6: criarRendererEtapa('conservacao', EtapaConservacao),
   7: criarRendererEtapa('destinos', EtapaDestinos),
   8: criarRendererEtapa('intervencoes', EtapaIntervencoes),
-  9: criarRendererEtapa('observacao', EtapaObservacao),
-  10: criarRendererEtapa('remocao', EtapaRemocao),
+  9: criarRendererEtapa('remocao', EtapaRemocao),
+  10: criarRendererEtapa('observacao', EtapaObservacao),
   11: criarRendererEtapa('grauRisco', EtapaGrauRisco),
   12: criarRendererEtapa('conclusao', EtapaConclusao),
 };

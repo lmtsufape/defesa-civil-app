@@ -21,8 +21,8 @@ export interface DadosCaracteristicasImovel {
   localizacao: string[];
   /** Códigos de `OPCOES_PRINCIPAIS_CAUSAS`. */
   principaisCausas: string[];
-  imagemLocalizacao: string;
-  imagemPrincipaisCausas: string;
+  imagemLocalizacao: string[];
+  imagemPrincipaisCausas: string[];
 }
 
 export interface DadosPadraoConstrutivo {
@@ -36,8 +36,8 @@ export interface DadosPadraoConstrutivo {
   outroPisoEspecificacao: string;
   /** Códigos de `OPCOES_SITUACAO_PISO`. */
   situacaoPiso: string[];
-  imagemPiso: string;
-  imagemSituacaoPiso: string;
+  imagemPiso: string[];
+  imagemSituacaoPiso: string[];
 }
 
 export interface DadosEstrutura {
@@ -46,9 +46,9 @@ export interface DadosEstrutura {
   vedacao: string[];
   outraVedacaoEspecificacao: string;
   situacaoParede: string[];
-  imagemEstrutura: string;
-  imagemVedacao: string;
-  imagemSituacaoParede: string;
+  imagemEstrutura: string[];
+  imagemVedacao: string[];
+  imagemSituacaoParede: string[];
 }
 
 export interface DadosRevestimentos {
@@ -60,9 +60,9 @@ export interface DadosRevestimentos {
   outroRevestimentoInternoEspecificacao: string;
   cobertura: string[];
   outraCoberturaEspecificacao: string;
-  imagemRevestimentoExterno: string;
-  imagemRevestimentoInterno: string;
-  imagemCobertura: string;
+  imagemRevestimentoExterno: string[];
+  imagemRevestimentoInterno: string[];
+  imagemCobertura: string[];
 }
 
 export interface DadosConservacao {
@@ -71,10 +71,10 @@ export interface DadosConservacao {
   instalacaoEletrica: string[];
   sanitario: string[];
   outroSanitarioEspecificacao: string;
-  imagemConservacaoCobertura: string;
-  imagemConservacaoEdificacao: string;
-  imagemInstalacaoEletrica: string;
-  imagemSanitario: string;
+  imagemConservacaoCobertura: string[];
+  imagemConservacaoEdificacao: string[];
+  imagemInstalacaoEletrica: string[];
+  imagemSanitario: string[];
 }
 
 export interface DadosDestinos {
@@ -84,9 +84,9 @@ export interface DadosDestinos {
   outroDestinoAguasServidasEspecificacao: string;
   destinoLixo: string[];
   outroDestinoLixoEspecificacao: string;
-  imagemDestinoEsgoto: string;
-  imagemDestinoAguasServidas: string;
-  imagemDestinoLixo: string;
+  imagemDestinoEsgoto: string[];
+  imagemDestinoAguasServidas: string[];
+  imagemDestinoLixo: string[];
 }
 
 export interface DadosIntervencoes {
@@ -95,11 +95,11 @@ export interface DadosIntervencoes {
   indicacaoAtuacao: string[];
   indicacaoDemolicao: string[];
   piso: string[];
-  imagemParede: string;
-  imagemCoberta: string;
-  imagemIndicacaoAtuacao: string;
-  imagemIndicacaoDemolicao: string;
-  imagemPiso: string;
+  imagemParede: string[];
+  imagemCoberta: string[];
+  imagemIndicacaoAtuacao: string[];
+  imagemIndicacaoDemolicao: string[];
+  imagemPiso: string[];
 }
 
 export interface DadosObservacao {
@@ -110,8 +110,8 @@ export interface DadosRemocao {
   motivoRemocao: string[];
   outroMotivoRemocaoEspecificacao: string;
   encaminhamentos: string[];
-  imagemMotivoRemocao: string;
-  imagemEncaminhamentos: string;
+  imagemMotivoRemocao: string[];
+  imagemEncaminhamentos: string[];
 }
 
 export interface DadosGrauRisco {

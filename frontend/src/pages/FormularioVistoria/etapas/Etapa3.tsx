@@ -158,7 +158,6 @@ const EtapaPadraoConstrutivo = ({
           label="Piso"
           helperText="Selecione o tipo de piso predominante."
           error={erros?.piso}
-          required
         >
           {OPCOES_PISO.map(({ valor, rotulo }) => (
             <CheckboxOption
@@ -190,7 +189,6 @@ const EtapaPadraoConstrutivo = ({
           label="Situação do piso"
           helperText="Selecione a situação observada no piso."
           error={erros?.situacaoPiso}
-          required
         >
           {OPCOES_SITUACAO_PISO.map(({ valor, rotulo }) => (
             <CheckboxOption

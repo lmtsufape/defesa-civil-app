@@ -1,5 +1,5 @@
 import { DadosConclusao } from '@/domain/entities';
-import { Input } from '@/components';
+import { DateInput, Input } from '@/components';
 import './Etapas.css';
 
 export interface EtapaConclusaoProps {
@@ -43,11 +43,10 @@ const EtapaConclusao = ({
           error={erros?.chefiaGerente}
         />
 
-        <Input
+        <DateInput
           label="Data"
-          type="date"
           value={dados.data}
-          onChange={(e) => setCampo('data', e.target.value)}
+          onChange={(valor) => setCampo('data', valor)}
           error={erros?.data}
         />
       </div>

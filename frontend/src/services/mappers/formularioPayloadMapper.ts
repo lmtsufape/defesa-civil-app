@@ -126,10 +126,13 @@ export const mapearFormularioParaBackend = (
     payload.intervencao_piso = intervencoes.piso;
   }
 
-  // Imagens
-  const adicionarImagem = (campo: string, valor?: string) => {
-    if (valor && valor.trim()) {
-      payload[campo] = valor.trim();
+  // Imagens (sempre enviadas como array para suportar múltiplas fotos por campo)
+  const adicionarImagem = (campo: string, valor?: string[] | string) => {
+    const lista = (Array.isArray(valor) ? valor : valor ? [valor] : [])
+      .map((item) => item.trim())
+      .filter(Boolean);
+    if (lista.length > 0) {
+      payload[campo] = lista;
     }
   };
 

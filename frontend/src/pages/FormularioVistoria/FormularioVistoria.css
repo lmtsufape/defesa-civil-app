@@ -69,11 +69,12 @@
     radial-gradient(circle at 85% 105%, rgba(230, 96, 0, 0.512), transparent 55%),
     #111827;
   color: #f8fafc;
+  padding-top: env(safe-area-inset-top);
   padding-bottom: clamp(0.25rem, 1vw, 0.5rem);
 }
 
 .formulario-header {
-  padding: clamp(0.75rem, 3vw, 1rem) clamp(0.85rem, 3vw, 1.25rem) 0;
+  padding: clamp(1.25rem, 4vw, 1.75rem) clamp(0.85rem, 3vw, 1.25rem) 0;
   display: flex;
   align-items: center;
   justify-content: flex-start;

@@ -36,11 +36,9 @@ const validarPadraoConstrutivo = ({ padraoConstrutivo: d }: FormularioVistoria):
   if (!inteiroOuVazio(d.numeroComodos)) erros.numeroComodos = somenteInteiro;
   if (!inteiroOuVazio(d.numeroDormitorios)) erros.numeroDormitorios = somenteInteiro;
   if (!inteiroOuVazio(d.tempoConstrucao)) erros.tempoConstrucao = somenteInteiro;
-  if (!d.piso || d.piso.length === 0) erros.piso = 'Selecione o tipo de piso';
   if (!tamanhoMaximo(d.outroPisoEspecificacao, 255)) {
     erros.outroPisoEspecificacao = 'Máximo de 255 caracteres';
   }
-  if (!d.situacaoPiso || d.situacaoPiso.length === 0) erros.situacaoPiso = 'Selecione a situação do piso';
   return erros;
 };
 

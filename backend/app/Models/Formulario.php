@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -142,12 +143,31 @@ class Formulario extends Model
         }
 
         $urls = [];
-        foreach ($this->fotos as $campo => $path) {
-            if ($path) {
-                $urls[$campo] = asset('storage/' . $path);
+        foreach ($this->fotos as $campo => $valor) {
+            if (is_string($valor) && $valor !== '') {
+                $urls[$campo] = asset('storage/' . $valor);
+                continue;
+            }
+
+            if (is_array($valor)) {
+                $lista = array_values(array_filter(
+                    array_map(
+                        fn ($path) => is_string($path) && $path !== '' ? asset('storage/' . $path) : null,
+                        $valor
+                    )
+                ));
+                if (!empty($lista)) {
+                    $urls[$campo] = $lista;
+                }
             }
         }
+
         return $urls;
+    }
+
+    public function scopeDoUsuario(Builder $query, int $userId): Builder
+    {
+        return $query->where('user_id', $userId);
     }
 
     public function user(): BelongsTo

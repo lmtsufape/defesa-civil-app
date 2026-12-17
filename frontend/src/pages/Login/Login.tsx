@@ -1,10 +1,17 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { IonContent, IonPage, useIonRouter } from '@ionic/react';
-import { Button, EmailIcon, Input, Loading, LockIcon } from '@/components';
+import { Button, EmailIcon, Input, Loading, LockIcon, PhoneIcon } from '@/components';
 import { useAuthStore } from '@/store/useAuthStore';
 import { isApiError } from '@/data';
 import { validarEmail } from '@/utils/validation';
 import './Login.css';
+
+const LOGOS_PARCEIROS = [
+  { src: '/logo-prefeitura-de-garanhuns.png', alt: 'Prefeitura de Garanhuns' },
+  { src: '/logo-defesa-civil.png', alt: 'Defesa Civil Garanhuns' },
+  { src: '/Brasao-ufape.png', alt: 'UFAPE' },
+  { src: '/Logo LMTS em Rede Multicolorida.png', alt: 'LMTS - Laboratório Multidisciplinar de Tecnologias Sociais' },
+];
 
 const Login = () => {
   const router = useIonRouter();
@@ -61,65 +68,92 @@ const Login = () => {
     <IonPage className="login-page">
       <IonContent scrollY className="login-content">
         <div className="login-scroll">
-          <div className="login-wrapper">
-            <div className="login-brand">
-              <div className="login-logo">
-                <img
-                  src="/logo-defesa-civil.png"
-                  alt="Defesa Civil Garanhuns-PE"
-                  draggable={false}
-                />
-              </div>
-              <h1 className="login-title">Vistoria de Campo</h1>
-              <p className="login-subtitle">
-                Acesso Restrito a agentes credenciados para vistorias técnicas
+          <header className="login-topo">
+            <div className="login-logo">
+              <img
+                src="/logo-defesa-civil.png"
+                alt="Defesa Civil Garanhuns-PE"
+                draggable={false}
+              />
+            </div>
+            <h1 className="login-title">Vistoria de Campo</h1>
+            <div className="login-contato">
+              <p className="login-contato__texto">
+                Entre em contato para dúvidas ou solicitações de vistoria
               </p>
+              <a className="login-contato__telefone" href="tel:+5587933005723">
+                <PhoneIcon />
+                (87) 93300-5723
+              </a>
+            </div>
+          </header>
+
+          <main className="login-painel">
+            <div className="login-wrapper">
+              <div className="login-cabecalho">
+                <h2 className="login-cabecalho__titulo">Login</h2>
+                <p className="login-subtitle">
+                  Acesso restrito a agentes credenciados para vistorias técnicas
+                </p>
+              </div>
+
+              <form className="login-form" onSubmit={handleSubmit} noValidate>
+                <Input
+                  label="E-mail"
+                  type="email"
+                  placeholder="Digite seu e-mail"
+                  autoComplete="email"
+                  inputMode="email"
+                  leftIcon={<EmailIcon />}
+                  value={email}
+                  error={erros.email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+
+                <Input
+                  label="Senha"
+                  type="password"
+                  placeholder="Digite sua senha"
+                  autoComplete="current-password"
+                  leftIcon={<LockIcon />}
+                  showPasswordToggle
+                  value={senha}
+                  error={erros.senha}
+                  onChange={(e) => setSenha(e.target.value)}
+                />
+
+                {erros.geral && <div className="login-error-msg">{erros.geral}</div>}
+
+                <div className="login-actions">
+                  <Button type="submit" size="xl" fullWidth loading={isLoading}>
+                    Entrar
+                  </Button>
+                </div>
+              </form>
+
+              {isLoading && (
+                <div className="login-loading">
+                  <Loading label="Autenticando..." size="md" color="orange" />
+                </div>
+              )}
             </div>
 
-            <form className="login-form" onSubmit={handleSubmit} noValidate>
-              <Input
-                label="E-mail"
-                type="email"
-                placeholder="Digite seu e-mail"
-                autoComplete="email"
-                inputMode="email"
-                leftIcon={<EmailIcon />}
-                value={email}
-                error={erros.email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-
-              <Input
-                label="Senha"
-                type="password"
-                placeholder="Digite sua senha"
-                autoComplete="current-password"
-                leftIcon={<LockIcon />}
-                showPasswordToggle
-                value={senha}
-                error={erros.senha}
-                onChange={(e) => setSenha(e.target.value)}
-              />
-
-              {erros.geral && <div className="login-error-msg">{erros.geral}</div>}
-
-              <div className="login-actions">
-                <Button type="submit" size="xl" fullWidth loading={isLoading}>
-                  Entrar
-                </Button>
+            <footer className="login-footer">
+              <h3 className="login-parceiros__titulo">Parceiros</h3>
+              <div className="login-parceiros">
+                {LOGOS_PARCEIROS.map((logo) => (
+                  <img
+                    key={logo.src}
+                    src={encodeURI(logo.src)}
+                    alt={logo.alt}
+                    className="login-parceiros__logo"
+                    draggable={false}
+                  />
+                ))}
               </div>
-            </form>
-
-            {isLoading && (
-              <div className="login-loading">
-                <Loading label="Autenticando..." size="md" color="orange" />
-              </div>
-            )}
-          </div>
-
-          <footer className="login-footer">
-            Sistema Municipal de Proteção Civil v1.0
-          </footer>
+              <span className="login-footer__versao">Sistema Municipal de Proteção Civil v1.0</span>
+            </footer>
+          </main>
         </div>
       </IonContent>
     </IonPage>

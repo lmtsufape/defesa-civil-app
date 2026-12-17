@@ -9,6 +9,7 @@ import {
   PlusIcon,
   SearchBar,
   StatsBadge,
+  SyncIcon,
   UserHeader,
   VistoriaCard,
 } from '@/components';
@@ -29,6 +30,8 @@ const Home = () => {
     setBusca,
     filtro,
     setFiltro,
+    atualizar,
+    isAtualizando,
   } = useVistoriasHome(usuario?.id);
   const [modalLogoutAberto, setModalLogoutAberto] = useState(false);
 
@@ -100,7 +103,19 @@ const Home = () => {
             placeholder="Buscar por nome ou protocolo"
           />
 
-          <FilterTabs filtroAtivo={filtro} onChange={setFiltro} />
+          <div className="home-lista__filtros">
+            <FilterTabs filtroAtivo={filtro} onChange={setFiltro} />
+            <button
+              type="button"
+              className={`home-lista__btn-sync ${isAtualizando ? 'home-lista__btn-sync--girando' : ''}`}
+              onClick={atualizar}
+              disabled={isAtualizando || isLoading}
+              aria-label="Atualizar lista"
+              title="Atualizar lista"
+            >
+              <SyncIcon />
+            </button>
+          </div>
 
           {isLoading ? (
             <div className="home-lista__loading">

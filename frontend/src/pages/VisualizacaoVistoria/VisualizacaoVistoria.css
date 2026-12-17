@@ -22,14 +22,14 @@
 
 .pdf-page, .force-desktop-layout .pdf-page {
   background: white;
-  width: 100%;
+  width: 210mm;
   max-width: 210mm;
   min-height: 297mm;
   padding: 15mm;
   box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
   color: #000;
   font-family: 'Arial', sans-serif;
-  font-size: 10pt;
+  font-size: calc(10pt * var(--pdf-fonte, 1));
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -39,7 +39,7 @@
 .force-desktop-layout .pdf-grid-2,
 .force-desktop-layout .pdf-photos-grid {
   display: grid !important;
-  grid-template-columns: 1fr 1fr !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   gap: 10px !important;
 }
 
@@ -51,11 +51,11 @@
 }
 
 .force-desktop-layout .pdf-label {
-  font-size: 8.5pt !important;
+  font-size: calc(8.5pt * var(--pdf-fonte, 1)) !important;
 }
 
 .force-desktop-layout .pdf-value {
-  font-size: 9.5pt !important;
+  font-size: calc(9.5pt * var(--pdf-fonte, 1)) !important;
 }
 
 .pdf-header {
@@ -93,13 +93,13 @@
 
 .pdf-label {
   font-weight: 800;
-  font-size: 8.5pt;
+  font-size: calc(8.5pt * var(--pdf-fonte, 1));
   white-space: nowrap;
   color: #000;
 }
 
 .pdf-value {
-  font-size: 9.5pt;
+  font-size: calc(9.5pt * var(--pdf-fonte, 1));
   color: #1a1a1a;
   font-weight: 500;
 }
@@ -112,7 +112,7 @@
 .pdf-unit {
   margin-left: -2px;
   font-weight: bold;
-  font-size: 8.5pt;
+  font-size: calc(8.5pt * var(--pdf-fonte, 1));
 }
 
 .pdf-section {
@@ -120,7 +120,7 @@
 }
 
 .pdf-section-title {
-  font-size: 11pt;
+  font-size: calc(11pt * var(--pdf-fonte, 1));
   font-weight: 900;
   border-bottom: 1px solid #000;
   margin: 5px 0;
@@ -128,7 +128,7 @@
 }
 
 .pdf-sub-title {
-  font-size: 9pt;
+  font-size: calc(9pt * var(--pdf-fonte, 1));
   font-weight: bold;
   margin: 5px 0;
 }
@@ -165,14 +165,13 @@
 }
 
 .pdf-option-label {
-  font-size: 7.5pt;
+  font-size: calc(7.5pt * var(--pdf-fonte, 1));
   color: #000;
 }
 
 .pdf-footer-content {
   margin-top: auto;
   padding-top: 10px;
-  border-top: 1px solid #000;
 }
 
 .visualizacao-footer {
@@ -208,7 +207,8 @@
 /* Registros Fotográficos */
 .pdf-photos-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, 1fr): impede que a largura natural da foto alargue a coluna para fora da folha */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 15px;
   margin-top: 10px;
 }
@@ -217,21 +217,28 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
   border: 1px solid #eee;
   padding: 5px;
   border-radius: 4px;
 }
 
+/*
+ * Altura fixa sem aspect-ratio: com os dois juntos, a largura mínima da foto vira
+ * 100mm × 4/3 ≈ 133mm, e duas colunas (≈ 270mm) não cabem nos 180mm úteis da folha A4.
+ * 95mm cabe 2 linhas (4 fotos) por página junto com o cabeçalho.
+ */
 .pdf-photo-img {
+  display: block;
   width: 100%;
-  height: 100mm; /* Altura otimizada para grade 2x2 em A4 */
+  height: 95mm;
   object-fit: cover;
   border-radius: 2px;
   background: #f9f9f9;
 }
 
 .pdf-photo-label {
-  font-size: 8pt;
+  font-size: calc(8pt * var(--pdf-fonte, 1));
   font-weight: bold;
   text-align: center;
   color: #555;
@@ -294,9 +301,9 @@
     break-before: page !important;
   }
 
-  .pdf-grid-2 {
+  .pdf-grid-2, .pdf-photos-grid {
     display: grid !important;
-    grid-template-columns: 1fr 1fr !important; /* Volta para 2 colunas no PDF */
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important; /* Volta para 2 colunas no PDF */
     gap: 10px !important;
   }
 
@@ -306,74 +313,128 @@
   }
 }
 
-/* Responsividade da Grade na Tela */
-@media screen and (max-width: 768px) {
-  .pdf-page {
-    padding: 15px;
-    min-height: auto;
-    border-radius: 8px;
-    width: 95% !important; /* Ocupa a tela mas mantém margem */
-    max-width: none !important;
-  }
+/*
+ * Pré-visualização na tela: usa sempre o layout do PDF (folha A4) e o
+ * `zoom` (definido no componente) reduz a folha para caber na largura da tela.
+ */
+.pdf-escala {
+  /* Multiplicador das fontes só na tela (o PDF exportado usa 1) */
+  --pdf-fonte: 1.2;
+  flex-shrink: 0;
+  width: max-content;
+  margin: 0 auto;
+}
 
-  /* Mantém as colunas lado a lado até 600px */
-  .pdf-grid-2 {
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
+.pdf-escala .pdf-container {
+  width: auto;
+}
 
-  /* Em telas muito pequenas (abaixo de 600px), as colunas empilham */
-  @media (max-width: 600px) {
-    .pdf-grid-2 {
-      grid-template-columns: 1fr;
-      gap: 15px;
-    }
-  }
+/* Tela menor que a folha: páginas de ponta a ponta, sem margem lateral */
+.pdf-escala--ajustada .pdf-container {
+  padding: 16px 0;
+  gap: 16px;
+}
 
-  .pdf-header {
-    flex-direction: row; /* Mantém logo ao lado da identificação */
-    align-items: flex-start;
-    text-align: left;
-    gap: 15px;
-  }
+.pdf-escala--ajustada .pdf-page {
+  box-shadow: none;
+}
 
-  .pdf-logo img {
-    height: 50px;
-  }
+/* Área que rola para os lados quando a lupa aumenta a folha além da tela */
+.pdf-viewport {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
 
-  .pdf-field-row {
-    flex-wrap: nowrap; /* Impede a quebra por padrão */
-    gap: 5px;
-    margin-bottom: 6px;
-    align-items: flex-end;
-  }
+/* Lupa: controles flutuantes acima do botão "Baixar" */
+.lupa-controles {
+  position: absolute;
+  right: 16px;
+  bottom: 104px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 999px;
+  background: rgba(17, 24, 39, 0.88);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
 
-  /* Quebra o campo apenas se o conteúdo for realmente muito grande para a tela */
-  @media (max-width: 400px) {
-    .pdf-field-row {
-      flex-wrap: wrap;
-      align-items: baseline;
-    }
-    
-    .pdf-value {
-      flex: 1 1 auto; /* Permite que o valor tente ficar ao lado se houver espaço */
-      min-width: 100px; /* Se o espaço for menor que 100px, ele quebra */
-    }
-  }
+.lupa-controles__btn,
+.lupa-controles__nivel {
+  border: none;
+  background: transparent;
+  color: #fff;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 
-  .pdf-label {
-    font-size: 8.5pt;
-  }
+.lupa-controles__btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: #e66000;
+  transition: background 0.16s ease, transform 0.12s ease;
+}
 
-  .pdf-value {
-    font-size: 9pt;
-  }
+.lupa-controles__btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
 
-  .pdf-section-title {
-    font-size: 11pt;
-    text-align: left;
-    background: transparent;
-    padding: 0;
-    border-bottom: 1px solid #000;
+.lupa-controles__btn:disabled {
+  background: #4b5563;
+  color: #9ca3af;
+  cursor: default;
+}
+
+.lupa-controles__nivel {
+  min-width: 44px;
+  padding: 2px 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.lupa-controles__nivel:disabled {
+  cursor: default;
+}
+
+.lupa-controles__btn:focus-visible,
+.lupa-controles__nivel:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@media print {
+  .lupa-controles {
+    display: none !important;
   }
+}
+
+/* Marca d'água: logo da Defesa Civil em P&B, centralizado atrás do texto */
+.pdf-page {
+  position: relative;
+  overflow: hidden;
+}
+
+.pdf-page > :not(.pdf-marca-dagua) {
+  position: relative;
+  z-index: 1;
+}
+
+.pdf-marca-dagua {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 80%;
+  height: auto;
+  transform: translate(-50%, -50%);
+  opacity: 0.06;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
 }

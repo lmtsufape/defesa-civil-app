@@ -15,7 +15,7 @@ export type FormularioBackendShape = {
   localidade?: string;
   preenchido_em?: string | null;
   created_at?: string | null;
-  fotos_urls?: Record<string, string>;
+  fotos_urls?: Record<string, string | string[]>;
   [key: string]: unknown;
 };
 
@@ -34,33 +34,53 @@ export const mapearBackendParaFormulario = (raw: unknown): FormularioVistoria =>
   if (!raw || typeof raw !== 'object') return FORMULARIO_INICIAL_VAZIO;
   const f = raw as FormularioBackendShape;
   const urls = f.fotos_urls || {};
-  const fotosRaw = (f.fotos as Record<string, string>) || {};
+  const fotosRaw = (f.fotos as Record<string, string | string[]>) || {};
 
-  /** Pega a URL do backend ou o base64 que estava no payload (offline). */
-  const img = (campo: string, fallback?: string): string => {
-    if (urls[campo]) return urls[campo];
+  const normalizarValorImagem = (valor: unknown): string[] => {
+    const lista = Array.isArray(valor) ? valor : typeof valor === 'string' ? [valor] : [];
+    return lista
+      .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      .map((item) => item.trim());
+  };
 
-    const noRoot = textoDe(f[campo]);
-    if (noRoot && (noRoot.startsWith('data:image/') || noRoot.startsWith('http'))) return noRoot;
+  const resolverCaminhos = (valor: unknown): string[] =>
+    normalizarValorImagem(valor).map((item) => {
+      if (item.startsWith('data:image/') || item.startsWith('http')) return item;
+      return `${env.API_URL}/storage/${item}`;
+    });
 
-    if (fotosRaw[campo]) {
-      const valorRaw = fotosRaw[campo];
-      if (typeof valorRaw === 'string') {
-        if (valorRaw.startsWith('data:image/')) return valorRaw;
-        if (!valorRaw.startsWith('http')) {
-          return `${env.API_URL}/storage/${valorRaw}`;
-        }
-        return valorRaw;
-      }
-    }
+  /**
+   * Pega a(s) URL(s) da foto (suporta string e string[]).
+   * O caminho relativo de `fotos` vem primeiro: é montado com o `env.API_URL` que o app
+   * realmente acessa. O `fotos_urls` usa o APP_URL do backend (ex.: http://localhost:8000),
+   * que não abre no celular nem quando o host difere do configurado no frontend.
+   */
+  const img = (campo: string, fallback?: string): string[] => {
+    const deFotosRaw = resolverCaminhos(fotosRaw[campo]);
+    if (deFotosRaw.length > 0) return deFotosRaw;
+
+    const noRoot = normalizarValorImagem(f[campo]).filter(
+      (item) => item.startsWith('data:image/') || item.startsWith('http')
+    );
+    if (noRoot.length > 0) return noRoot;
+
+    const deUrls = normalizarValorImagem(urls[campo]);
+    if (deUrls.length > 0) return deUrls;
 
     if (fallback) {
-      if (urls[fallback]) return urls[fallback];
-      const noRootFallback = textoDe(f[fallback]);
-      if (noRootFallback && noRootFallback.startsWith('data:image/')) return noRootFallback;
+      const deFallbackRaw = resolverCaminhos(fotosRaw[fallback]);
+      if (deFallbackRaw.length > 0) return deFallbackRaw;
+
+      const noRootFallback = normalizarValorImagem(f[fallback]).filter(
+        (item) => item.startsWith('data:image/') || item.startsWith('http')
+      );
+      if (noRootFallback.length > 0) return noRootFallback;
+
+      const deFallbackUrls = normalizarValorImagem(urls[fallback]);
+      if (deFallbackUrls.length > 0) return deFallbackUrls;
     }
 
-    return '';
+    return [];
   };
 
   return {
@@ -162,7 +182,7 @@ export const mapearBackendParaFormulario = (raw: unknown): FormularioVistoria =>
     conclusao: {
       analistaTecnico: textoDe(f.analista_tecnico),
       chefiaGerente: textoDe(f.chefia_gerente),
-      data: textoDe(f.data_conclusao),
+      data: textoDe(f.data_conclusao).slice(0, 10),
     },
   };
 };

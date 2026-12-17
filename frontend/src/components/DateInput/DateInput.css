@@ -1,0 +1,27 @@
+.app-date-input__picker {
+  position: relative;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.app-date-input__picker:disabled {
+  cursor: not-allowed;
+}
+
+/* Input nativo escondido: só serve para abrir o calendário do sistema */
+.app-date-input__nativo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+  border: 0;
+  padding: 0;
+}

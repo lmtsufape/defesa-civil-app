@@ -6,36 +6,12 @@ import { jsPDF } from 'jspdf';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
-import { getDevHeaders } from '@/data';
+import { urlParaBase64 } from '@/utils/imagemRemota';
 
 interface PrintOptions {
   fileName: string;
   containerSelector: string;
 }
-
-/**
- * Converte uma URL de imagem remota em data:URL base64.
- * Retorna null silenciosamente em caso de falha.
- */
-const urlParaBase64 = async (src: string): Promise<string | null> => {
-  try {
-    const response = await fetch(src, {
-      mode: 'cors',
-      headers: getDevHeaders(),
-    });
-    if (!response.ok) return null;
-    const blob = await response.blob();
-    return await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result as string);
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
-  } catch (e) {
-    console.warn('[usePdfExport] Falha ao converter imagem para base64:', src, e);
-    return null;
-  }
-};
 
 /**
  * Aguarda uma imagem carregar (ou falhar) no DOM.
@@ -118,9 +94,9 @@ export const usePdfExport = () => {
             await aguardarImagem(img);
           }
 
-          // Garante visibilidade
+          // Garante visibilidade (a marca d'água mantém a opacidade baixa do CSS)
           img.style.display = 'block';
-          img.style.opacity = '1';
+          if (!img.classList.contains('pdf-marca-dagua')) img.style.opacity = '1';
           img.style.visibility = 'visible';
           img.removeAttribute('crossorigin');
           img.removeAttribute('loading');

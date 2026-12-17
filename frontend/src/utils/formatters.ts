@@ -118,3 +118,51 @@ export const formatarTamanhoArquivo = (bytes: number): string => {
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${tamanhos[i]}`;
 };
+
+/**
+ * Aplica a máscara de data brasileira: `DD/MM/AAAA`.
+ * Remove caracteres não numéricos automaticamente e limita em 10 caracteres.
+ *
+ * @example
+ * mascararDataBr('14122026'); // "14/12/2026"
+ * mascararDataBr('1412');     // "14/12"
+ */
+export const mascararDataBr = (valor: string): string => {
+  const d = valor.replace(/\D/g, '').slice(0, 8);
+  if (d.length <= 2) return d;
+  if (d.length <= 4) return `${d.slice(0, 2)}/${d.slice(2)}`;
+  return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
+};
+
+/**
+ * Converte `DD/MM/AAAA` para `AAAA-MM-DD` (formato aceito pela API).
+ * Retorna string vazia se a data estiver incompleta ou não existir (ex: 31/02).
+ *
+ * @example
+ * dataBrParaIso('14/12/2026'); // "2026-12-14"
+ * dataBrParaIso('31/02/2026'); // ""
+ */
+export const dataBrParaIso = (valor: string): string => {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(valor);
+  if (!m) return '';
+  const [, dia, mes, ano] = m;
+  const data = new Date(Number(ano), Number(mes) - 1, Number(dia));
+  const valida =
+    data.getFullYear() === Number(ano) &&
+    data.getMonth() === Number(mes) - 1 &&
+    data.getDate() === Number(dia);
+  return valida ? `${ano}-${mes}-${dia}` : '';
+};
+
+/**
+ * Converte `AAAA-MM-DD` (ou ISO com horário) para `DD/MM/AAAA`, sem passar
+ * por `Date` — evita mostrar um dia a menos por causa do fuso.
+ *
+ * @example
+ * dataIsoParaBr('2026-12-14');                  // "14/12/2026"
+ * dataIsoParaBr('2026-12-14T00:00:00.000000Z'); // "14/12/2026"
+ */
+export const dataIsoParaBr = (valor: string): string => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(valor);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+};

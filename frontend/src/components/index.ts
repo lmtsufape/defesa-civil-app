@@ -43,4 +43,7 @@ export type { TextAreaProps } from './TextArea';
 export { default as ImageUpload } from './ImageUpload';
 export type { ImageUploadProps } from './ImageUpload';
 
+export { default as DateInput } from './DateInput';
+export type { DateInputProps } from './DateInput';
+
 export * from './icons';

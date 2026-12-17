@@ -1,6 +1,7 @@
 import { FORMULARIO_INICIAL_VAZIO, FormularioVistoria, StatusVistoria } from '@/domain/entities';
 import { primeiraEtapaComErro } from '@/domain/useCases';
 import {
+  mapearBackendParaFormulario,
   mapearErrosBackend,
   mapearFormularioParaBackend,
   mapearFormularioParaVistoria,
@@ -122,6 +123,35 @@ describe('mapearFormularioParaBackend', () => {
     f.padraoConstrutivo.piso = ['Outro (Espec)'];
     expect(mapearFormularioParaBackend(f).piso_especificacao).toBe('Porcelanato');
   });
+
+  it('envia múltiplas fotos por campo como array', () => {
+    const f = formularioPreenchido();
+    f.caracteristicasImovel.imagemLocalizacao = [
+      'data:image/jpeg;base64,AAA',
+      'data:image/jpeg;base64,BBB',
+    ];
+    const payload = mapearFormularioParaBackend(f);
+    expect(payload.imagemLocalizacao).toEqual([
+      'data:image/jpeg;base64,AAA',
+      'data:image/jpeg;base64,BBB',
+    ]);
+  });
+});
+
+describe('mapearBackendParaFormulario (imagens)', () => {
+  it('aceita tanto array de URLs quanto string legada por campo de imagem', () => {
+    const form = mapearBackendParaFormulario({
+      fotos_urls: {
+        imagemLocalizacao: ['https://api/storage/a.jpg', 'https://api/storage/b.jpg'],
+        imagemPiso: 'https://api/storage/unica.jpg',
+      },
+    });
+    expect(form.caracteristicasImovel.imagemLocalizacao).toEqual([
+      'https://api/storage/a.jpg',
+      'https://api/storage/b.jpg',
+    ]);
+    expect(form.padraoConstrutivo.imagemPiso).toEqual(['https://api/storage/unica.jpg']);
+  });
 });
 
 describe('primeiraEtapaComErro', () => {
@@ -129,13 +159,19 @@ describe('primeiraEtapaComErro', () => {
     expect(primeiraEtapaComErro(formularioPreenchido())).toBeNull();
   });
 
-  it('aponta a primeira etapa com campo obrigatório faltando', () => {
+  it('permite avançar mesmo sem piso e situação do piso preenchidos', () => {
     const f = formularioPreenchido();
     f.padraoConstrutivo.piso = [];
-    // localizacao não é mais obrigatório, então a primeira etapa com erro será a 3
+    f.padraoConstrutivo.situacaoPiso = [];
+    expect(primeiraEtapaComErro(f)).toBeNull();
+  });
+
+  it('aponta a primeira etapa com campo obrigatório faltando', () => {
+    const f = formularioPreenchido();
+    f.identificacao.titular = '';
     expect(primeiraEtapaComErro(f)).toEqual({
-      etapa: 3,
-      erros: { piso: 'Selecione o tipo de piso' },
+      etapa: 1,
+      erros: { titular: 'Informe o titular do imóvel' },
     });
   });
 });
