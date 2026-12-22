@@ -212,7 +212,11 @@ class AssinaturaController extends Controller
         }
 
         $nova = DB::transaction(function () use ($origem) {
+            // Protocolo e chave de envio são únicos: a retificação é uma nova
+            // vistoria e recebe um protocolo próprio ao ser criada.
             $clone = $origem->replicate([
+                'protocolo',
+                'chave_envio',
                 'status',
                 'codigo_verificador',
                 'hash_documento',

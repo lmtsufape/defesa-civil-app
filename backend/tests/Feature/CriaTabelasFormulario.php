@@ -6,16 +6,14 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Cria `users`, `formularios` e `protocolo_sequencias` direto no SQLite de teste: as migrations do
+ * Cria `users`, `formularios`, `assinaturas` e `protocolo_sequencias` direto no SQLite de teste: as migrations do
  * projeto usam SQL específico do PostgreSQL e não rodam aqui.
  */
 trait CriaTabelasFormulario
 {
     protected function criarTabelasFormulario(): void
     {
-        Schema::dropIfExists('formularios');
-        Schema::dropIfExists('protocolo_sequencias');
-        Schema::dropIfExists('users');
+        Schema::dropAllTables();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();
@@ -35,6 +33,7 @@ trait CriaTabelasFormulario
         Schema::create('formularios', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->nullable();
+            $table->string('status', 30)->default('rascunho')->index();
             $table->uuid('chave_envio')->nullable();
             $table->string('protocolo', 20)->nullable()->unique();
             $table->string('localidade');
@@ -92,8 +91,30 @@ trait CriaTabelasFormulario
             $table->timestamp('preenchido_em')->nullable();
             $table->string('pdf_path')->nullable();
             $table->json('fotos')->nullable();
+            $table->string('codigo_verificador', 32)->nullable()->unique();
+            $table->string('hash_documento', 64)->nullable();
+            $table->timestamp('assinado_em')->nullable();
+            $table->foreignId('formulario_origem_id')->nullable()->constrained('formularios')->nullOnDelete();
             $table->timestamps();
             $table->unique(['user_id', 'chave_envio']);
+        });
+
+        Schema::create('assinaturas', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('formulario_id')->constrained('formularios')->cascadeOnDelete();
+            $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
+            $table->string('papel', 30);
+            $table->string('nome_assinante');
+            $table->string('matricula', 50)->nullable();
+            $table->string('cargo', 100)->nullable();
+            $table->string('hash_documento', 64);
+            $table->timestamp('assinado_em');
+            $table->decimal('latitude', 10, 7)->nullable();
+            $table->decimal('longitude', 10, 7)->nullable();
+            $table->string('ip_address', 45)->nullable();
+            $table->string('dispositivo')->nullable();
+            $table->timestamps();
+            $table->unique(['formulario_id', 'papel']);
         });
     }
 }
