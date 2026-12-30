@@ -13,7 +13,7 @@ Camada responsável pelo armazenamento local no dispositivo (Android nativo e na
 | `authOfflineStore.ts` | Armazena e lê a credencial offline singleton (`id = 1`) com hash+salt PBKDF2 da senha para login sem internet. |
 | `sessaoStore.ts` | Sessão ativa (`token` + `usuario`) na tabela `meta`. Migra automaticamente a sessão antiga do `localStorage`. |
 | `storageKeyValue.ts` | Wrapper sobre `localStorage`; hoje só usado pelo `sessaoStore` para ler/apagar a sessão legada. |
-| `migrations/` | Controle versionado de schema SQLite (`001_initial.ts` até `006_dono_fila_e_rascunhos.ts`). |
+| `migrations/` | Controle versionado de schema SQLite (`001_initial.ts` até `007_correcao_de_vistoria_enviada.ts`). |
 | `index.ts` | Re-exporta `localDb`, `authOfflineStore`, `sessaoStore` e `storageKeyValue` (via `@/data`). |
 
 ---
@@ -31,7 +31,7 @@ Camada responsável pelo armazenamento local no dispositivo (Android nativo e na
 | Tabela | Origem | Uso principal |
 |---|---|---|
 | `meta` | `001_initial.ts` | Pares chave/valor genéricos, incluindo `schema_version`. |
-| `sync_queue` | `001_initial.ts` + `003_sync_queue_status.ts` + `006` | Fila de operações offline (`entity`, `operation`, `payload`, `attempts`, `status`, `nextAttemptAt`). `userId` = agente dono: só é enviado com a sessão dele (itens sem dono são anteriores à `006`). |
+| `sync_queue` | `001_initial.ts` + `003_sync_queue_status.ts` + `006` | Fila de operações offline (`entity`, `operation`, `payload`, `attempts`, `status`, `nextAttemptAt`). `userId` = agente dono: só é enviado com a sessão dele (itens sem dono são anteriores à `006`). `operation` = `create` (vistoria nova) ou `update` (correção de uma vistoria enviada, com o id dela em `targetId`, da `007`). |
 | `rascunhos` | `006_dono_fila_e_rascunhos.ts` | Formulário em preenchimento, um por agente e por vistoria (`chave` = `<userId>:<vistoriaId>` ou `<userId>:novo`). Salvo enquanto o agente digita e ao ir para segundo plano; apagado após o envio. |
 | `auth_offline_credential` | `002_auth_offline.ts` | Linha única (`id = 1`) com a última autenticação online validada no aparelho. |
 | `formularios` | `004_formularios_cache.ts` | Cache completo dos formulários por `id` (leitura **SQLite-first**). Também é a fonte da lista da Home quando offline; `substituirTodos` troca o cache pela lista do servidor. A antiga tabela `vistorias` (cache duplicado) foi removida em `005`. |

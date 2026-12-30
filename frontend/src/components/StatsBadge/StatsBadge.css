@@ -1,6 +1,6 @@
 .stats-badge {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: clamp(0.5rem, 2vw, 0.85rem);
   width: 100%;
 }
@@ -35,10 +35,10 @@
   color: var(--app-text-primary);
 }
 
-.stats-badge__item--em-curso .stats-badge__number {
+.stats-badge__item--enviadas .stats-badge__number {
   color: var(--ion-color-warning);
 }
 
-.stats-badge__item--concluidas .stats-badge__number {
+.stats-badge__item--assinadas .stats-badge__number {
   color: var(--ion-color-success);
 }

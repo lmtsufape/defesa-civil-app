@@ -5,6 +5,29 @@
   padding: clamp(0.75rem, 2.5vw, 1rem);
 }
 
+.user-header--botao {
+  background: transparent;
+  border: none;
+  border-radius: 16px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s ease, transform 0.12s ease;
+}
+
+.user-header--botao:hover {
+  background: rgba(var(--app-slate-700-rgb), 0.35);
+}
+
+.user-header--botao:active {
+  transform: scale(0.98);
+}
+
+.user-header--botao:focus-visible {
+  outline: 2px solid rgba(var(--ion-color-secondary-rgb), 0.7);
+  outline-offset: 2px;
+}
+
 .user-header__avatar {
   width: 48px;
   height: 48px;

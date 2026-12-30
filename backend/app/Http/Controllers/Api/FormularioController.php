@@ -28,10 +28,11 @@ class FormularioController extends Controller
         $dados['status'] = Formulario::STATUS_RASCUNHO;
 
         // Reenvio do mesmo formulário (ex: resposta perdida por timeout e
-        // reenviada pela fila offline do app): devolve o que já foi salvo.
+        // reenviada pela fila offline do app): não duplica, e aplica os dados
+        // do reenvio, que podem ter sido corrigidos pelo agente no meio tempo.
         $existente = $this->buscarPorChaveEnvio($dados);
         if ($existente) {
-            return $this->respostaJaRecebido($existente);
+            return $this->respostaJaRecebido($existente, $dados);
         }
 
         try {
@@ -44,7 +45,7 @@ class FormularioController extends Controller
             if (!$existente) {
                 throw $e;
             }
-            return $this->respostaJaRecebido($existente);
+            return $this->respostaJaRecebido($existente, $dados);
         }
 
         $fotos = $this->fotoService->sincronizarDaRequisicao(
@@ -62,12 +63,14 @@ class FormularioController extends Controller
         ], 201);
     }
 
+    /** Vistoriador: só as próprias vistorias. Administrador: todas, com o autor. */
     public function index(Request $request)
     {
-        Log::info('Buscando formulários para usuário: ' . $request->user()->id);
+        $user = $request->user();
+        Log::info('Buscando formulários para usuário: ' . $user->id);
 
-        $formularios = Formulario::with('assinaturas')
-            ->doUsuario($request->user()->id)
+        $formularios = Formulario::with(['assinaturas', 'user:id,name'])
+            ->visivelPara($user)
             ->latest()
             ->get();
 
@@ -76,8 +79,8 @@ class FormularioController extends Controller
 
     public function show(Request $request, $id)
     {
-        $formulario = Formulario::with('assinaturas')
-            ->doUsuario($request->user()->id)
+        $formulario = Formulario::with(['assinaturas', 'user:id,name'])
+            ->visivelPara($request->user())
             ->findOrFail($id);
 
         return response()->json(['data' => $formulario]);
@@ -87,16 +90,15 @@ class FormularioController extends Controller
     {
         $formulario = $this->buscarDoUsuario($request, $id);
 
-        // A chave de envio identifica a criação; não muda em edições.
-        $formulario->update(Arr::except($request->dadosFormulario(), ['chave_envio']));
-
+        // Antes de gravar qualquer coisa: alterar uma vistoria assinada quebra o lacre.
         if ($formulario->esta_assinado) {
             return response()->json([
                 'message' => 'Vistoria assinada não pode ser alterada. Utilize a retificação para criar uma nova versão.',
             ], 403);
         }
 
-        $formulario->update($request->dadosFormulario());
+        // A chave de envio identifica a criação; não muda em edições.
+        $formulario->update(Arr::except($request->dadosFormulario(), ['chave_envio']));
 
         $fotos = $this->fotoService->sincronizarDaRequisicao(
             $request,
@@ -157,7 +159,7 @@ class FormularioController extends Controller
 
     public function downloadPdf(Request $request, $id)
     {
-        $formulario = $this->buscarDoUsuario($request, $id);
+        $formulario = Formulario::visivelPara($request->user())->findOrFail($id);
 
         if (!$this->pdfService->existe($formulario)) {
             return response()->json(['message' => 'PDF não encontrado para esta vistoria.'], 404);
@@ -253,14 +255,23 @@ class FormularioController extends Controller
             ->first();
     }
 
-    private function respostaJaRecebido(Formulario $formulario)
+    private function respostaJaRecebido(Formulario $formulario, array $dados)
     {
+        if ($formulario->esta_assinado) {
+            return response()->json([
+                'message' => 'Esta vistoria já foi recebida e assinada; as alterações não foram aplicadas. Utilize a retificação.',
+            ], 409);
+        }
+
+        $formulario->update(Arr::except($dados, ['user_id', 'status', 'chave_envio']));
+
         return response()->json([
             'message'    => 'Formulário já havia sido recebido.',
-            'formulario' => $formulario,
+            'formulario' => $formulario->fresh(['assinaturas']),
         ], 200);
     }
 
+    /** Alterações (editar, excluir, PDF, fotos) só o dono faz, nem o administrador. */
     private function buscarDoUsuario(Request $request, mixed $id): Formulario
     {
         return Formulario::doUsuario($request->user()->id)->findOrFail($id);

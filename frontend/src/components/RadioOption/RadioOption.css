@@ -65,7 +65,7 @@
   height: clamp(22px, 6vw, 26px);
   background: var(--app-white);
   border: 2px solid var(--app-gray-400);
-  border-radius: 7px;
+  border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -84,7 +84,7 @@
   height: calc(clamp(22px, 6vw, 26px) - 11px);
   min-width: 11px;
   min-height: 11px;
-  border-radius: 3px;
+  border-radius: 50%;
   background: var(--app-primary-orange);
   animation: radio-pop 0.2s ease-out;
 }

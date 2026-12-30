@@ -32,6 +32,13 @@
   font-weight: 500;
 }
 
+.vistoria-card__autor {
+  margin: 0.2rem 0 0;
+  font-size: clamp(0.85rem, 2.5vw, 0.95rem);
+  color: var(--app-gray-700);
+  font-weight: 700;
+}
+
 .vistoria-card__footer {
   display: flex;
   align-items: center;
@@ -64,20 +71,28 @@
   background: var(--app-gray-600);
 }
 
-.vistoria-card__status--em_curso {
+.vistoria-card__status--enviada {
   background: var(--app-orange-200);
   color: var(--app-amber-800);
 }
-.vistoria-card__status--em_curso .vistoria-card__status-dot {
+.vistoria-card__status--enviada .vistoria-card__status-dot {
   background: var(--app-orange-700);
 }
 
-.vistoria-card__status--concluida {
+.vistoria-card__status--assinada {
   background: var(--app-green-200);
   color: var(--app-green-800);
 }
-.vistoria-card__status--concluida .vistoria-card__status-dot {
+.vistoria-card__status--assinada .vistoria-card__status-dot {
   background: var(--app-green-600);
+}
+
+.vistoria-card__status--homologada {
+  background: var(--app-green-600);
+  color: var(--app-white);
+}
+.vistoria-card__status--homologada .vistoria-card__status-dot {
+  background: var(--app-white);
 }
 
 .vistoria-card__protocolo {
@@ -112,6 +127,10 @@
 
 .vistoria-card__acao--detalhes {
   color: var(--app-gray-700);
+}
+
+.vistoria-card__acao--assinar {
+  color: var(--app-green-600);
 }
 
 .vistoria-card__seta {

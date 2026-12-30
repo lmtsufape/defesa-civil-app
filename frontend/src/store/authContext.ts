@@ -1,5 +1,6 @@
 import { createContext } from 'react';
 import { Credenciais, Usuario } from '@/domain/entities';
+import type { TrocaSenha } from '@/services/AuthService';
 
 export type { Usuario, Credenciais };
 
@@ -24,6 +25,8 @@ export interface AuthContextValue {
   login: (credenciais: Credenciais) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  /** Troca a senha do usuário logado. Lança o erro para a tela mostrar o motivo. */
+  trocarSenha: (troca: TrocaSenha) => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextValue | undefined>(undefined);

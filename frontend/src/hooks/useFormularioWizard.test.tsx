@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
     descartar: vi.fn(async () => undefined),
   },
   enviar: vi.fn(),
+  liberarReserva: vi.fn(),
   push: vi.fn(),
   toast: vi.fn(),
 }));
@@ -31,7 +32,10 @@ vi.mock('@capacitor/app', () => ({
 
 vi.mock('@/services', () => ({
   rascunhoService: mocks.rascunho,
-  envioFormularioService: { enviar: mocks.enviar },
+  envioFormularioService: {
+    enviar: mocks.enviar,
+    reservarParaEdicao: vi.fn(async () => mocks.liberarReserva),
+  },
   formularioService: { obterPorVistoriaId: vi.fn() },
   mapearErrosBackend: vi.fn(),
 }));
@@ -149,5 +153,28 @@ describe('useFormularioWizard — rascunho automático', () => {
     const mensagem = JSON.stringify(mocks.toast.mock.calls);
     expect(mensagem).toContain('O servidor não conseguiu salvar agora');
     expect(mensagem).not.toContain('Sem conexão');
+  });
+
+  it('vistoria da fila aberta: fica fora do envio automático até ser concluída', async () => {
+    mocks.rascunho.obter.mockResolvedValue({
+      vistoriaId: 'fila-3',
+      etapa: 12,
+      formulario: preenchido('Maria'),
+      atualizadoEm: new Date(),
+    });
+    mocks.enviar.mockResolvedValue({ enviado: false, id: 'fila-3', motivoFila: 'sem-conexao' });
+    const servicos = await import('@/services');
+    const { result } = montar('fila-3');
+    await waitFor(() => expect(result.current.estaNaUltimaEtapa).toBe(true));
+
+    expect(servicos.envioFormularioService.reservarParaEdicao).toHaveBeenCalledWith('fila-3');
+    // Reservou antes de ler os dados.
+    const ordemReserva = vi.mocked(servicos.envioFormularioService.reservarParaEdicao).mock.invocationCallOrder[0];
+    expect(ordemReserva).toBeLessThan(mocks.rascunho.obter.mock.invocationCallOrder[0]);
+    expect(mocks.liberarReserva).not.toHaveBeenCalled();
+
+    await act(() => result.current.handleProxima());
+
+    expect(mocks.liberarReserva).toHaveBeenCalled();
   });
 });

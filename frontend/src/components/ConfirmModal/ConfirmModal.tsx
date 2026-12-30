@@ -12,6 +12,10 @@ export interface ConfirmModalProps {
   onCancel: () => void;
   icon?: ReactNode;
   isLoading?: boolean;
+  /** Conteúdo extra entre a mensagem e os botões (ex: um campo de senha). */
+  children?: ReactNode;
+  /** Desabilita só o botão de confirmar (ex: campo obrigatório vazio). */
+  confirmDisabled?: boolean;
 }
 
 const DefaultIcon = () => (
@@ -43,6 +47,8 @@ const ConfirmModal = ({
   onCancel,
   icon,
   isLoading = false,
+  children,
+  confirmDisabled = false,
 }: ConfirmModalProps) => {
   useEffect(() => {
     if (!isOpen) return;
@@ -81,6 +87,8 @@ const ConfirmModal = ({
 
         <p className="confirm-modal__message">{message}</p>
 
+        {children}
+
         <div className="confirm-modal__actions">
           <button
             type="button"
@@ -94,7 +102,7 @@ const ConfirmModal = ({
             type="button"
             className={`confirm-modal__btn confirm-modal__btn--confirm confirm-modal__btn--${confirmVariant}`}
             onClick={onConfirm}
-            disabled={isLoading}
+            disabled={isLoading || confirmDisabled}
           >
             {isLoading ? (
               <span className="confirm-modal__spinner" aria-hidden="true" />

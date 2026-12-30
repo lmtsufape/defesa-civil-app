@@ -1,0 +1,42 @@
+/* Painel claro: textos e bordas escuros, como no Login. */
+.assinatura-modal {
+  --app-input-bg: var(--app-white);
+  --app-text-primary: var(--app-gray-900);
+  --app-text-secondary: var(--app-gray-700);
+  --app-border-color: var(--app-slate-300);
+
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  text-align: left;
+}
+
+.assinatura-modal__resumo {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 14px;
+  background: var(--app-slate-200);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.assinatura-modal__resumo div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.assinatura-modal__resumo dt {
+  font-size: 0.85rem;
+  color: var(--app-slate-600);
+}
+
+.assinatura-modal__resumo dd {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--app-slate-900);
+  text-align: right;
+}

@@ -71,6 +71,34 @@ export const useFormularioWizard = (
     }
   }, [agenteId, vistoriaId]);
 
+  /**
+   * Enquanto o formulário está aberto, a fila não envia a versão antiga desta
+   * vistoria (enviaria por cima da correção, ou criaria uma duplicata). Os
+   * dados só são lidos depois da reserva: se a fila estava enviando a vistoria
+   * neste instante, a tela já abre com o resultado desse envio.
+   */
+  const [reservado, setReservado] = useState(false);
+  const liberarReservaRef = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    let ativo = true;
+    let liberar: () => void = () => undefined;
+    envioFormularioService
+      .reservarParaEdicao(vistoriaId)
+      .then((l) => {
+        if (!ativo) return l();
+        liberar = l;
+        liberarReservaRef.current = l;
+      })
+      .catch((e) => console.warn('Não foi possível reservar a vistoria para edição.', e))
+      .finally(() => {
+        if (ativo) setReservado(true);
+      });
+    return () => {
+      ativo = false;
+      liberar();
+    };
+  }, [vistoriaId]);
+
   const carregarDados = useCallback(async () => {
     if (!agenteId) {
       setIsLoading(false);
@@ -109,8 +137,8 @@ export const useFormularioWizard = (
   }, [id, vistoriaId, agenteId, avisar]);
 
   useEffect(() => {
-    carregarDados();
-  }, [carregarDados]);
+    if (reservado) carregarDados();
+  }, [carregarDados, reservado]);
 
   // Salva o rascunho logo depois de cada alteração (dados ou etapa).
   useEffect(() => {
@@ -178,8 +206,10 @@ export const useFormularioWizard = (
         agenteId
       );
 
-      // Os dados já estão no servidor ou na fila: o rascunho não é mais necessário.
+      // Os dados já estão no servidor ou na fila: o rascunho não é mais
+      // necessário, e a fila já pode enviar a nova versão.
       finalizadoRef.current = true;
+      liberarReservaRef.current();
       if (agenteId) {
         void rascunhoService.descartar(agenteId, vistoriaId).catch((e) =>
           console.warn('Não foi possível apagar o rascunho enviado.', e)

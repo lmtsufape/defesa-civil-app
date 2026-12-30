@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ValidacaoPublicaController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\Response;
@@ -7,6 +8,14 @@ use Symfony\Component\HttpFoundation\Response;
 Route::get('/', function () {
     return view('welcome');
 });
+
+// Aberta pelo QR code do PDF: conferência pública de uma vistoria assinada.
+Route::get('/validar', [ValidacaoPublicaController::class, 'buscar'])
+    ->middleware('throttle:60,1')
+    ->name('validacao.buscar');
+Route::get('/validar/{codigo}', [ValidacaoPublicaController::class, 'mostrar'])
+    ->middleware('throttle:60,1')
+    ->name('validacao.publica');
 
 Route::get('/storage/{path}', function (string $path) {
     if (str_contains($path, '..')) {

@@ -15,6 +15,13 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        // A conta de teste tem senha conhecida ("password"): nunca no servidor.
+        // O administrador de verdade é criado com `php artisan usuario:criar-admin`.
+        if (!app()->environment(['local', 'testing'])) {
+            $this->command?->warn('DatabaseSeeder só roda em ambiente local. Nada foi criado.');
+            return;
+        }
+
         // User::factory(10)->create();
 
         User::factory()->create([

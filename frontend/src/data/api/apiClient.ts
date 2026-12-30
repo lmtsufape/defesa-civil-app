@@ -9,9 +9,9 @@ export interface ApiError {
   raw?: unknown;
   /**
    * Marcador opcional para distinguir motivos específicos de falha que não
-   * têm um status HTTP correspondente claro (ex: login offline sem
-   * credencial local ainda validada). Usado pela UI para mensagens
-   * precisas; ausente em erros vindos diretamente da API.
+   * têm um status HTTP correspondente claro. Vem da API (ex:
+   * `conta_desativada`, `troca_de_senha_obrigatoria`) ou do próprio app (ex:
+   * `OFFLINE_SEM_CREDENCIAL`, login offline sem credencial validada).
    */
   code?: string;
 }
@@ -130,7 +130,8 @@ class ApiClient {
         if (res.status === 401 && authenticated) {
           unauthorizedHandler?.();
         }
-        const err = (data as { message?: string; errors?: Record<string, string[]> } | null) ?? {};
+        const err =
+          (data as { message?: string; errors?: Record<string, string[]>; code?: unknown } | null) ?? {};
         const apiError: ApiError = {
           message:
             err.message ||
@@ -138,6 +139,7 @@ class ApiClient {
           status: res.status,
           errors: err.errors,
           raw: data,
+          ...(typeof err.code === 'string' ? { code: err.code } : {}),
         };
         throw apiError;
       }

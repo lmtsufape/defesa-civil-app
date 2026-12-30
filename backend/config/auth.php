@@ -114,4 +114,22 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Primeiro administrador
+    |--------------------------------------------------------------------------
+    |
+    | Lido pelo comando `php artisan usuario:criar-admin`, que roda no deploy e
+    | só cria a conta se ainda não existir um administrador ativo. O que ficar
+    | vazio é perguntado na tela. A senha daqui é temporária: o administrador
+    | troca no primeiro acesso.
+    |
+    */
+
+    'admin_inicial' => [
+        'nome' => env('ADMIN_NOME'),
+        'email' => env('ADMIN_EMAIL'),
+        'senha' => env('ADMIN_SENHA'),
+    ],
+
 ];

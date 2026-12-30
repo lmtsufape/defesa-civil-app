@@ -71,6 +71,33 @@ describe('SyncEngine', () => {
     expect(await motor.pendentes()).toBe(0);
   });
 
+  it('senha temporária ainda não trocada (403) para a rodada sem marcar a vistoria como recusada', async () => {
+    const { motor, linhas } = criarMotor([item('a'), item('b')]);
+    const tentados: string[] = [];
+    motor.registrar('formularios', async (i) => {
+      tentados.push(i.id);
+      throw { ...apiErro(403), code: 'troca_de_senha_obrigatoria' };
+    });
+
+    const resultado = await motor.sincronizar();
+
+    expect(tentados).toEqual(['a']);
+    expect(resultado.interrompidoPor).toBe('sessao');
+    expect(linhas.get('a')).toMatchObject({ status: 'pendente', attempts: 0 });
+    expect(linhas.get('b')).toMatchObject({ status: 'pendente', attempts: 0 });
+  });
+
+  it('outro 403 continua sendo recusa definitiva', async () => {
+    const { motor, linhas } = criarMotor([item('a')]);
+    motor.registrar('formularios', async () => {
+      throw apiErro(403);
+    });
+
+    await motor.sincronizar();
+
+    expect(linhas.get('a')?.status).toBe('erro');
+  });
+
   it('agenda nova tentativa com espera crescente em erro de servidor (500)', async () => {
     const { motor, linhas } = criarMotor([item('a', 'formularios', { attempts: 2 })]);
     motor.registrar('formularios', async () => {
@@ -207,6 +234,66 @@ describe('SyncEngine', () => {
 
     expect(r1).toBe(r2);
     expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('não envia o item reservado (aberto no formulário) até ser liberado', async () => {
+    const { motor, linhas } = criarMotor([item('a'), item('b')]);
+    const enviados: string[] = [];
+    motor.registrar('formularios', async (i) => {
+      enviados.push(i.id);
+    });
+
+    const liberar = await motor.reservar('a');
+    await motor.sincronizar();
+    expect(enviados).toEqual(['b']);
+    expect(linhas.has('a')).toBe(true);
+
+    liberar();
+    await motor.sincronizar();
+    expect(enviados).toEqual(['b', 'a']);
+  });
+
+  it('reservar um item que está sendo enviado espera o envio terminar', async () => {
+    const { motor, linhas } = criarMotor([item('a')]);
+    let concluirEnvio: () => void = () => undefined;
+    let avisarInicio: () => void = () => undefined;
+    const iniciou = new Promise<void>((r) => (avisarInicio = r));
+    motor.registrar('formularios', () => {
+      avisarInicio();
+      return new Promise<void>((r) => (concluirEnvio = r));
+    });
+
+    const rodada = motor.sincronizar();
+    await iniciou;
+    let reservou = false;
+    const reserva = motor.reservar('a').then(() => {
+      reservou = true;
+    });
+    await Promise.resolve();
+    expect(reservou).toBe(false);
+
+    concluirEnvio();
+    await reserva;
+    // Quem reservou já encontra a fila no estado final: o item foi enviado.
+    expect(linhas.has('a')).toBe(false);
+    await rodada;
+  });
+
+  it('se outro agente entra no meio da rodada, o restante da fila do anterior não vai com a conta dele', async () => {
+    const { motor } = criarMotor([
+      item('a', 'formularios', { userId: '1' }),
+      item('b', 'formularios', { userId: '1' }),
+    ]);
+    const enviados: string[] = [];
+    motor.registrar('formularios', async (i) => {
+      enviados.push(i.id);
+      motor.definirUsuario('2'); // logout + login de outro agente durante o envio de "a"
+    });
+    motor.definirUsuario('1');
+
+    await motor.sincronizar();
+
+    expect(enviados).toEqual(['a']);
   });
 
   it('avisa os assinantes ao fim de uma rodada com envios', async () => {

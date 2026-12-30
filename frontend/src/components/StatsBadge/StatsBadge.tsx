@@ -12,9 +12,13 @@ const StatsBadge = ({ contagem }: StatsBadgeProps) => {
         <span className="stats-badge__number">{contagem.pendentes}</span>
         <span className="stats-badge__label">Pendentes</span>
       </div>
-      <div className="stats-badge__item stats-badge__item--concluidas">
-        <span className="stats-badge__number">{contagem.concluidas}</span>
-        <span className="stats-badge__label">Concluídas</span>
+      <div className="stats-badge__item stats-badge__item--enviadas">
+        <span className="stats-badge__number">{contagem.enviadas}</span>
+        <span className="stats-badge__label">A assinar</span>
+      </div>
+      <div className="stats-badge__item stats-badge__item--assinadas">
+        <span className="stats-badge__number">{contagem.assinadas}</span>
+        <span className="stats-badge__label">Assinadas</span>
       </div>
     </div>
   );

@@ -36,7 +36,7 @@ const criarVistoria = (overrides: Partial<Vistoria>): Vistoria => ({
   nomeSolicitante: 'Maria',
   endereco: 'Rua A',
   protocolo: 'P-1',
-  status: StatusVistoria.CONCLUIDA,
+  status: StatusVistoria.ENVIADA,
   dataCriacao: new Date('2026-01-10T10:00:00Z'),
   ...overrides,
 });
@@ -88,10 +88,24 @@ describe('VistoriaService', () => {
     expect(lista.map((v) => v.id)).toEqual(['fila-9', '1']);
   });
 
+  it('administrador offline vê também as vistorias dos outros agentes guardadas no aparelho', async () => {
+    state.online = false;
+    state.doCache = [
+      criarVistoria({ id: '1', agenteResponsavelId: 'admin', dataCriacao: new Date('2026-01-02T10:00:00Z') }),
+      criarVistoria({ id: '2', agenteResponsavelId: 'agente-2', dataCriacao: new Date('2026-01-03T10:00:00Z') }),
+    ];
+
+    const lista = await vistoriaService.listarTodas('admin', { deTodosOsAgentes: true });
+
+    expect(listarEnviadosDoCache).toHaveBeenCalledWith(undefined);
+    expect(lista.map((v) => v.id)).toEqual(['2', '1']);
+  });
+
   it('contar retorna totais por status a partir de listarTodas', async () => {
     state.enviados = [
-      criarVistoria({ id: '1', status: StatusVistoria.CONCLUIDA }),
-      criarVistoria({ id: '2', status: StatusVistoria.CONCLUIDA }),
+      criarVistoria({ id: '1', status: StatusVistoria.ENVIADA }),
+      criarVistoria({ id: '2', status: StatusVistoria.ASSINADA }),
+      criarVistoria({ id: '3', status: StatusVistoria.HOMOLOGADA }),
     ];
     state.naFila = [
       criarVistoria({ id: 'fila-1', status: StatusVistoria.PENDENTE }),
@@ -99,6 +113,28 @@ describe('VistoriaService', () => {
 
     const contagem = await vistoriaService.contar();
 
-    expect(contagem).toEqual({ pendentes: 1, concluidas: 2, total: 3 });
+    expect(contagem).toEqual({ pendentes: 1, enviadas: 1, assinadas: 2, total: 4 });
+  });
+
+  it('a correção na fila aparece no lugar da vistoria enviada que ela corrige', async () => {
+    state.enviados = [criarVistoria({ id: '10' }), criarVistoria({ id: '11' })];
+    state.naFila = [
+      criarVistoria({ id: 'fila-1', status: StatusVistoria.PENDENTE, corrigeVistoriaId: '10' }),
+    ];
+
+    const lista = await vistoriaService.listarTodas();
+
+    expect(lista.map((v) => v.id).sort()).toEqual(['11', 'fila-1']);
+  });
+
+  it('não mostra duas vezes a vistoria que chegou ao servidor mas continua na fila (resposta perdida)', async () => {
+    state.enviados = [criarVistoria({ id: '10', chaveEnvio: 'chave-a' })];
+    state.naFila = [
+      criarVistoria({ id: 'fila-1', status: StatusVistoria.PENDENTE, chaveEnvio: 'chave-a' }),
+    ];
+
+    const lista = await vistoriaService.listarTodas();
+
+    expect(lista.map((v) => v.id)).toEqual(['fila-1']);
   });
 });

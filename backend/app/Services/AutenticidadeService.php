@@ -145,8 +145,13 @@ class AutenticidadeService
 
     public function montarDadosPublicos(Formulario $formulario): array
     {
-        $formulario->loadMissing('assinaturas');
+        $formulario->loadMissing(['assinaturas', 'formularioOrigem']);
         $integro = $this->verificarIntegridade($formulario);
+        // Quem confere um PDF antigo precisa saber que ele foi substituído.
+        $retificacao = $formulario->retificacoes()
+            ->whereNotNull('codigo_verificador')
+            ->latest('assinado_em')
+            ->first();
         $temAssinatura = $formulario->assinaturas->isNotEmpty();
         $valido = $integro && $temAssinatura;
 
@@ -169,6 +174,8 @@ class AutenticidadeService
                 'preenchido_em' => $formulario->preenchido_em?->toIso8601String(),
                 'formulario_origem_id' => $formulario->formulario_origem_id,
             ],
+            'retifica_codigo' => $formulario->formularioOrigem?->codigo_verificador,
+            'retificada_por' => $retificacao?->codigo_verificador,
             'assinaturas' => $formulario->assinaturas->map(function (Assinatura $assinatura) {
                 return [
                     'papel' => $assinatura->papel,

@@ -6,7 +6,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Cria `users`, `formularios`, `assinaturas` e `protocolo_sequencias` direto no SQLite de teste: as migrations do
+ * Cria `users`, `personal_access_tokens`, `formularios`, `assinaturas` e `protocolo_sequencias` direto no SQLite de teste: as migrations do
  * projeto usam SQL específico do PostgreSQL e não rodam aqui.
  */
 trait CriaTabelasFormulario
@@ -21,7 +21,21 @@ trait CriaTabelasFormulario
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
+            $table->string('perfil', 30)->default('vistoriador');
+            $table->boolean('ativo')->default(true);
+            $table->boolean('deve_trocar_senha')->default(false);
             $table->rememberToken();
+            $table->timestamps();
+        });
+
+        Schema::create('personal_access_tokens', function (Blueprint $table) {
+            $table->id();
+            $table->morphs('tokenable');
+            $table->text('name');
+            $table->string('token', 64)->unique();
+            $table->text('abilities')->nullable();
+            $table->timestamp('last_used_at')->nullable();
+            $table->timestamp('expires_at')->nullable()->index();
             $table->timestamps();
         });
 

@@ -1,5 +1,6 @@
 import {
   FormularioVistoria,
+  SituacaoVistoria,
   StatusVistoria,
   Vistoria,
 } from '@/domain/entities';
@@ -10,10 +11,13 @@ import {
   FormularioBackendShape,
   mapearBackendParaFormulario,
   mapearFormularioParaVistoria,
+  mapearSituacao,
 } from './mappers/formularioRespostaMapper';
 import { mapearErrosBackend } from './mappers/formularioErrosMapper';
 import { extrairData } from './mappers/respostaApi';
-import { FORMULARIOS_ENTITY, salvarFormularioNoCache } from './formularioCache';
+import { FORMULARIOS_ENTITY, salvarFormularioNoCache, vistoriaCriadaPelaFila } from './formularioCache';
+
+const ID_FILA = /^fila-/;
 
 export {
   mapearFormularioParaBackend,
@@ -52,7 +56,7 @@ export class FormularioService {
     }
 
     return formularios
-      .map((f) => mapearFormularioParaVistoria(f, { id: String(f.id), status: StatusVistoria.CONCLUIDA }))
+      .map((f) => mapearFormularioParaVistoria(f, { id: String(f.id) }))
       .filter((v): v is Vistoria => !!v);
   }
 
@@ -65,7 +69,7 @@ export class FormularioService {
     const linhas = await store.getAll();
     return linhas
       .map((linha) =>
-        mapearFormularioParaVistoria(linha.payload, { id: linha.id, status: StatusVistoria.CONCLUIDA })
+        mapearFormularioParaVistoria(linha.payload, { id: linha.id })
       )
       .filter((v): v is Vistoria => !!v)
       .filter((v) => !agenteId || !v.agenteResponsavelId || v.agenteResponsavelId === agenteId);
@@ -78,13 +82,22 @@ export class FormularioService {
    */
   async obterPorVistoriaId(vistoriaId: string): Promise<FormularioVistoria | null> {
     try {
-      if (vistoriaId.startsWith('fila-')) {
+      if (ID_FILA.test(vistoriaId)) {
+        const itemFilaId = vistoriaId.replace(ID_FILA, '');
         const queue = await localDb.queue();
-        const itemFila = await queue.get(vistoriaId.replace('fila-', ''));
-        return itemFila && itemFila.entity === FORMULARIOS_ENTITY
-          ? mapearBackendParaFormulario(itemFila.payload)
-          : null;
+        const itemFila = await queue.get(itemFilaId);
+        if (itemFila) {
+          return itemFila.entity === FORMULARIOS_ENTITY ? mapearBackendParaFormulario(itemFila.payload) : null;
+        }
+        // Já enviado pela fila (ex: enquanto o rascunho estava guardado): segue
+        // para a vistoria que ele criou no servidor.
+        const enviada = await vistoriaCriadaPelaFila(itemFilaId);
+        return enviada ? this.obterPorVistoriaId(enviada) : null;
       }
+
+      // Correção ainda na fila: é a versão mais nova desta vistoria.
+      const correcao = await this.correcaoNaFila(vistoriaId);
+      if (correcao) return mapearBackendParaFormulario(correcao.payload);
 
       // IDs reais: busca PRIMEIRO no SQLite local
       try {
@@ -139,13 +152,18 @@ export class FormularioService {
       // Itens sem dono são anteriores à migração 006 e aparecem para quem estiver logado.
       (item) => !agenteId || !item.userId || item.userId === agenteId
     );
+    const protocolos = await this.protocolosDoCache(
+      itens.map((item) => item.targetId).filter((id): id is string => !!id)
+    );
     return itens
       .map((item): Vistoria | null => {
         const vistoria = mapearFormularioParaVistoria(item.payload, {
           id: `fila-${item.id}`,
           status: StatusVistoria.PENDENTE,
-          protocolo: 'aguardando envio',
+          // Uma correção mantém o número da vistoria que ela corrige.
+          protocolo: (item.targetId && protocolos.get(item.targetId)) || 'aguardando envio',
         });
+        if (vistoria && item.targetId) vistoria.corrigeVistoriaId = item.targetId;
         if (!vistoria || !item.lastError) return vistoria;
         return {
           ...vistoria,
@@ -153,6 +171,59 @@ export class FormularioService {
         };
       })
       .filter((v): v is Vistoria => !!v);
+  }
+
+  /**
+   * Situação da vistoria para a tela do documento: `PENDENTE` enquanto houver
+   * algo dela na fila; senão o que o servidor informou da última vez
+   * (inclusive o lacre, se já foi assinada).
+   */
+  async obterSituacao(vistoriaId: string): Promise<SituacaoVistoria | null> {
+    try {
+      const pendente = async (servidorId?: string): Promise<SituacaoVistoria> => ({
+        status: StatusVistoria.PENDENTE,
+        protocolo: servidorId ? ((await this.protocolosDoCache([servidorId])).get(servidorId) ?? '') : '',
+        autenticidade: null,
+      });
+
+      if (ID_FILA.test(vistoriaId)) {
+        const itemFilaId = vistoriaId.replace(ID_FILA, '');
+        const queue = await localDb.queue();
+        const itemFila = await queue.get(itemFilaId);
+        if (itemFila) return pendente(itemFila.targetId);
+        const enviada = await vistoriaCriadaPelaFila(itemFilaId);
+        return enviada ? this.obterSituacao(enviada) : null;
+      }
+      if (await this.correcaoNaFila(vistoriaId)) return pendente(vistoriaId);
+
+      const salvo = await (await localDb.formularios()).get(vistoriaId);
+      return salvo ? mapearSituacao(salvo.payload) : null;
+    } catch (e) {
+      console.warn(`Não foi possível ler a situação da vistoria ${vistoriaId}.`, e);
+      return null;
+    }
+  }
+
+  private async correcaoNaFila(vistoriaId: string) {
+    const queue = await localDb.queue();
+    return (await queue.getByEntity(FORMULARIOS_ENTITY)).find(
+      (item) => item.operation === 'update' && item.targetId === vistoriaId
+    );
+  }
+
+  private async protocolosDoCache(ids: string[]): Promise<Map<string, string>> {
+    const protocolos = new Map<string, string>();
+    if (ids.length === 0) return protocolos;
+    try {
+      const store = await localDb.formularios();
+      for (const id of ids) {
+        const protocolo = (await store.get(id))?.payload.protocolo;
+        if (typeof protocolo === 'string' && protocolo) protocolos.set(id, protocolo);
+      }
+    } catch {
+      /* sem cache, o card mostra "aguardando envio" */
+    }
+    return protocolos;
   }
 }
 

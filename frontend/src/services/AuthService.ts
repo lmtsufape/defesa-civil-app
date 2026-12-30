@@ -42,6 +42,8 @@ const USUARIO_MOCK_OFFLINE: Usuario = {
   email: EMAIL_MOCK_FALLBACK,
   cargo: 'Técnico em Vistorias',
   matricula: 'DC-2026-001',
+  perfil: 'vistoriador',
+  deveTrocarSenha: false,
 };
 
 export interface SessaoAtiva {
@@ -49,10 +51,17 @@ export interface SessaoAtiva {
   token: string;
 }
 
+export interface TrocaSenha {
+  senhaAtual: string;
+  novaSenha: string;
+  confirmacao: string;
+}
+
 export interface AuthServiceInterface {
   login(email: string, senha: string): Promise<LoginResponse>;
   logout(token?: string | null): Promise<void>;
   me(): Promise<Usuario>;
+  trocarSenha(troca: TrocaSenha): Promise<Usuario>;
   restaurarSessao(): Promise<SessaoAtiva | null>;
   tokenAtual(): string | null;
   limparSessaoLocal(): Promise<void>;
@@ -204,6 +213,7 @@ export class AuthService implements AuthServiceInterface {
       // fallback offline (senão qualquer senha errada online "vazaria" para
       // uma tentativa de login offline).
       if (isApiError(err) && err.status !== 0) {
+        if (err.code === 'conta_desativada') await this.esquecerCredencialOffline(email);
         throw err;
       }
 
@@ -241,6 +251,45 @@ export class AuthService implements AuthServiceInterface {
     }
   }
 
+  /**
+   * Conta desativada pelo administrador: apaga a credencial deste e-mail no
+   * aparelho, senão ela continuaria entrando sem internet. A de outro agente
+   * (o aparelho guarda só a do último login online) fica.
+   */
+  private async esquecerCredencialOffline(email: string): Promise<void> {
+    try {
+      const credencial = await authOfflineStore.ler();
+      if (credencial && credencial.email.toLowerCase() === email.trim().toLowerCase()) {
+        await authOfflineStore.limpar();
+      }
+    } catch (e) {
+      console.warn('Não foi possível apagar a credencial offline da conta desativada.', e);
+    }
+  }
+
+  /**
+   * Troca a própria senha (inclusive a temporária do primeiro acesso). Só com
+   * internet: é o servidor que confere a senha atual. Os outros aparelhos do
+   * agente são desconectados; este continua com a sessão atual.
+   */
+  async trocarSenha({ senhaAtual, novaSenha, confirmacao }: TrocaSenha): Promise<Usuario> {
+    const resposta = await apiClient.put<{ user?: unknown }>(
+      '/perfil/senha',
+      { senha_atual: senhaAtual, nova_senha: novaSenha, nova_senha_confirmation: confirmacao },
+      { timeoutMs: 15_000 }
+    );
+    const usuario = mapearUsuario(resposta?.user);
+    const token = this.sessao?.token;
+    if (!usuario || !token) {
+      throw { message: 'Resposta inválida ao trocar a senha.', status: 500 } as ApiError;
+    }
+    const sessao: LoginResponse = { token, user: usuario, origem: 'online' };
+    await this.salvarSessao(sessao);
+    // O login sem internet passa a aceitar a senha nova (e não mais a antiga).
+    await this.gravarCredencialOffline(usuario.email, novaSenha, sessao);
+    return usuario;
+  }
+
   async me(): Promise<Usuario> {
     try {
       const raw = await apiClient.get<unknown | { data: unknown }>('/user', { timeoutMs: 8000 });
@@ -270,7 +319,27 @@ export const mensagemErroLogin = (erro: unknown): string => {
       return 'Primeiro acesso: conecte-se à internet para validar seu login neste dispositivo.';
     }
     if (erro.code === 'OFFLINE_SENHA_INVALIDA') return 'Senha incorreta.';
+    if (erro.code === 'conta_desativada') return 'Esta conta está desativada. Procure o administrador do sistema.';
+    if (erro.status === 429) return 'Muitas tentativas de login. Aguarde um minuto e tente de novo.';
     if (erro.status === 0) return 'Não foi possível conectar. Verifique sua internet e tente novamente.';
   }
   return 'Falha ao entrar. Verifique suas credenciais.';
+};
+
+/**
+ * Erros da troca de senha por campo. As frases vêm do servidor, que as
+ * escreve em português para estes campos; o resto vira uma frase genérica.
+ */
+export const errosTrocaSenha = (
+  erro: unknown
+): { senhaAtual?: string; novaSenha?: string; geral?: string } => {
+  if (isApiError(erro)) {
+    if (erro.status === 0) return { geral: 'Sem conexão: conecte-se à internet para trocar a senha.' };
+    if (erro.status === 422 && erro.errors) {
+      const senhaAtual = erro.errors.senha_atual?.[0];
+      const novaSenha = erro.errors.nova_senha?.[0];
+      if (senhaAtual || novaSenha) return { senhaAtual, novaSenha };
+    }
+  }
+  return { geral: 'Não foi possível trocar a senha agora. Tente novamente.' };
 };

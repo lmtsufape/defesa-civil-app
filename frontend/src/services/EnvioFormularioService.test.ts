@@ -1,16 +1,29 @@
 import { vi } from 'vitest';
 import { FORMULARIO_INICIAL_VAZIO, FormularioVistoria } from '@/domain/entities';
 
+type ItemFila = {
+  id: string;
+  entity: string;
+  operation: 'create' | 'update';
+  payload: Record<string, unknown>;
+  userId?: string;
+  targetId?: string;
+  status?: string;
+};
+
 const state = vi.hoisted(() => ({
   online: true,
-  fila: new Map<string, { id: string; entity: string; payload: Record<string, unknown>; userId?: string }>(),
+  fila: new Map<string, ItemFila>(),
+  meta: new Map<string, unknown>(),
+  rascunhos: [] as { chave: string; payload: Record<string, unknown> }[],
   post: vi.fn(),
+  put: vi.fn(),
   arquivos: new Map<string, Blob>(),
 }));
 
 vi.mock('../data', () => ({
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'status' in e,
-  apiClient: { post: state.post },
+  apiClient: { post: state.post, put: state.put },
   ehFotoLocal: (v: string) => v.startsWith('foto-local://'),
   dataUrlParaBlob: () => new Blob(['antigo'], { type: 'image/jpeg' }),
   fotoLocalStore: {
@@ -25,16 +38,24 @@ vi.mock('../data', () => ({
   },
   localDb: {
     formularios: async () => ({ put: vi.fn(async () => undefined) }),
+    meta: async () => ({
+      get: async (key: string) => state.meta.get(key),
+      set: async (key: string, value: unknown) => {
+        state.meta.set(key, value);
+      },
+    }),
+    rascunhos: async () => ({ getAll: async () => state.rascunhos }),
     queue: async () => ({
       get: async (id: string) => state.fila.get(id),
-      push: async ({ entity, payload, userId }: { entity: string; payload: Record<string, unknown>; userId?: string }) => {
-        const item = { id: String(state.fila.size + 1), entity, payload, userId };
-        state.fila.set(item.id, item);
-        return item;
+      getByEntity: async (entity: string) => [...state.fila.values()].filter((i) => i.entity === entity),
+      push: async (item: Omit<ItemFila, 'id'>) => {
+        const novo = { ...item, id: String(state.fila.size + 1) };
+        state.fila.set(novo.id, novo);
+        return novo;
       },
-      update: async (id: string, { payload }: { payload: Record<string, unknown> }) => {
+      update: async (id: string, patch: Partial<ItemFila>) => {
         const item = state.fila.get(id);
-        if (item) item.payload = payload;
+        if (item) state.fila.set(id, { ...item, ...patch });
       },
       remove: async (id: string) => {
         state.fila.delete(id);
@@ -45,10 +66,10 @@ vi.mock('../data', () => ({
 
 vi.mock('../sync', () => ({
   networkAdapter: { isOnline: () => state.online },
-  syncEngine: { sincronizarEmBreve: vi.fn() },
+  syncEngine: { sincronizarEmBreve: vi.fn(), reservar: vi.fn(async () => () => undefined) },
 }));
 
-const { envioFormularioService } = await import('./EnvioFormularioService');
+const { envioFormularioService, sincronizarItemFormulario } = await import('./EnvioFormularioService');
 
 const formulario = (): FormularioVistoria => ({
   ...FORMULARIO_INICIAL_VAZIO,
@@ -69,8 +90,11 @@ const chaveEnviada = (chamada: number): unknown =>
 beforeEach(() => {
   state.online = true;
   state.fila.clear();
+  state.meta.clear();
+  state.rascunhos = [];
   state.arquivos.clear();
   state.post.mockReset();
+  state.put.mockReset();
 });
 
 const comFotos = (): FormularioVistoria => {
@@ -198,5 +222,152 @@ describe('envioFormularioService.enviar — fotos como arquivo', () => {
 
     await expect(envioFormularioService.enviar(comFotos())).rejects.toMatchObject({ status: 422 });
     expect(state.fila.size).toBe(0);
+  });
+});
+
+describe('envioFormularioService.enviar — correção de vistoria já enviada', () => {
+  const FOTO_SERVIDOR = 'http://api.local/storage/vistorias/fotos/10/antiga.jpg';
+
+  const corrigida = (): FormularioVistoria => {
+    const f = formulario();
+    return {
+      ...f,
+      identificacao: { ...f.identificacao, titular: 'Maria Santos' },
+      caracteristicasImovel: {
+        ...f.caracteristicasImovel,
+        imagemLocalizacao: [FOTO_SERVIDOR, 'foto-local://nova.jpg'],
+      },
+    };
+  };
+
+  beforeEach(() => {
+    state.arquivos.set('foto-local://nova.jpg', new Blob(['nova'], { type: 'image/jpeg' }));
+  });
+
+  it('usa PUT na vistoria (nunca cria outra) e soma só as fotos novas', async () => {
+    state.put.mockResolvedValue({ formulario: { id: 10 } });
+    state.post.mockResolvedValue({ fotos: {}, fotos_urls: {} });
+
+    const resultado = await envioFormularioService.enviar(corrigida(), '10', '7');
+
+    expect(resultado).toEqual({ enviado: true, id: '10' });
+    const [url, corpo] = state.put.mock.calls[0] as [string, Record<string, unknown>];
+    expect(url).toBe('/formularios/10');
+    expect(corpo.titular).toBe('Maria Santos');
+    expect(corpo).not.toHaveProperty('chave_envio');
+    // A foto que já está no servidor vai no PUT para ser mantida; campo esvaziado vai como lista vazia.
+    expect(corpo.imagemLocalizacao).toEqual([FOTO_SERVIDOR]);
+    expect(corpo.imagemPiso).toEqual([]);
+
+    expect(state.post).toHaveBeenCalledTimes(1);
+    const [urlFotos, form] = state.post.mock.calls[0] as [string, FormData];
+    expect(urlFotos).toBe('/formularios/10/fotos');
+    expect(form.get('append')).toBe('1');
+    expect(form.getAll('imagemLocalizacao[]')).toHaveLength(1);
+  });
+
+  it('sem internet, vai para a fila como correção da vistoria; corrigir de novo atualiza o mesmo item', async () => {
+    state.online = false;
+
+    const { id } = await envioFormularioService.enviar(corrigida(), '10', '7');
+    await envioFormularioService.enviar(corrigida(), '10', '7');
+
+    expect(id).toBe('fila-1');
+    expect(state.fila.size).toBe(1);
+    expect(state.fila.get('1')).toMatchObject({ operation: 'update', targetId: '10', userId: '7' });
+  });
+
+  it('vistoria já assinada no servidor (403) volta para a tela, sem ir para a fila', async () => {
+    state.put.mockRejectedValue({ message: 'Vistoria assinada não pode ser alterada.', status: 403 });
+
+    await expect(envioFormularioService.enviar(corrigida(), '10')).rejects.toMatchObject({ status: 403 });
+    expect(state.fila.size).toBe(0);
+  });
+});
+
+describe('envioFormularioService.enviar — item da fila que já foi enviado', () => {
+  it('corrige a vistoria que o item criou em vez de criar outra com chave nova', async () => {
+    state.meta.set('fila-enviada', { '1': { servidorId: '10', em: Date.now() } });
+    state.put.mockResolvedValue({ formulario: { id: 10 } });
+
+    const resultado = await envioFormularioService.enviar(formulario(), 'fila-1', '7');
+
+    expect(resultado).toEqual({ enviado: true, id: '10' });
+    expect(state.put).toHaveBeenCalledWith('/formularios/10', expect.anything(), expect.anything());
+    expect(state.post).not.toHaveBeenCalled();
+  });
+
+  it('a fila registra para qual vistoria o item virou ao enviá-lo', async () => {
+    state.post.mockResolvedValue({ formulario: { id: 10 } });
+
+    await sincronizarItemFormulario({
+      id: '1',
+      entity: 'formularios',
+      operation: 'create',
+      payload: { titular: 'Maria', chave_envio: 'abc' },
+      createdAt: 0,
+      attempts: 0,
+      status: 'pendente',
+      nextAttemptAt: 0,
+    });
+
+    expect(state.meta.get('fila-enviada')).toMatchObject({ '1': { servidorId: '10' } });
+  });
+
+  it('a fila envia a correção com PUT na vistoria de destino', async () => {
+    state.put.mockResolvedValue({ formulario: { id: 10 } });
+
+    await sincronizarItemFormulario({
+      id: '2',
+      entity: 'formularios',
+      operation: 'update',
+      targetId: '10',
+      payload: { titular: 'Maria' },
+      createdAt: 0,
+      attempts: 0,
+      status: 'pendente',
+      nextAttemptAt: 0,
+    });
+
+    expect(state.put).toHaveBeenCalledWith('/formularios/10', expect.anything(), expect.anything());
+    expect(state.post).not.toHaveBeenCalled();
+  });
+});
+
+describe('fotos do aparelho depois do envio', () => {
+  it('não apaga a foto que outro rascunho ainda usa', async () => {
+    state.arquivos.set('foto-local://a.jpg', new Blob(['a'], { type: 'image/jpeg' }));
+    state.arquivos.set('foto-local://b.jpg', new Blob(['b'], { type: 'image/jpeg' }));
+    state.rascunhos = [
+      {
+        chave: '7:fila-3',
+        payload: { caracteristicasImovel: { imagemLocalizacao: ['foto-local://a.jpg'] } },
+      },
+    ];
+    state.post
+      .mockResolvedValueOnce({ formulario: { id: 10 } })
+      .mockResolvedValueOnce({ fotos: {}, fotos_urls: {} });
+
+    await envioFormularioService.enviar(comFotos(), null, '7');
+
+    expect([...state.arquivos.keys()]).toEqual(['foto-local://a.jpg']);
+  });
+
+  it('o rascunho do próprio formulário enviado não segura as fotos', async () => {
+    state.arquivos.set('foto-local://a.jpg', new Blob(['a'], { type: 'image/jpeg' }));
+    state.arquivos.set('foto-local://b.jpg', new Blob(['b'], { type: 'image/jpeg' }));
+    state.rascunhos = [
+      {
+        chave: '7:novo',
+        payload: { caracteristicasImovel: { imagemLocalizacao: ['foto-local://a.jpg', 'foto-local://b.jpg'] } },
+      },
+    ];
+    state.post
+      .mockResolvedValueOnce({ formulario: { id: 10 } })
+      .mockResolvedValueOnce({ fotos: {}, fotos_urls: {} });
+
+    await envioFormularioService.enviar(comFotos(), null, '7');
+
+    expect(state.arquivos.size).toBe(0);
   });
 });

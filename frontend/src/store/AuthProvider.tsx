@@ -7,11 +7,18 @@ import {
   ReactNode,
 } from 'react';
 import { useIonToast } from '@ionic/react';
-import { authService } from '@/services/AuthService';
+import { authService, TrocaSenha } from '@/services/AuthService';
 import { definirAgenteMonitorado, setUnauthorizedHandler } from '@/data';
 import { Credenciais, Usuario } from '@/domain/entities';
 import { networkAdapter } from '@/sync';
 import { AuthContext, AuthContextValue, OrigemSessao } from './authContext';
+
+/** O que, vindo do servidor, muda o que o app mostra ou libera. */
+const mudouNoServidor = (salvo: Usuario, atual: Usuario): boolean =>
+  salvo.id !== atual.id ||
+  salvo.nome !== atual.nome ||
+  salvo.perfil !== atual.perfil ||
+  salvo.deveTrocarSenha !== atual.deveTrocarSenha;
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [usuario, setUsuario] = useState<Usuario | null>(null);
@@ -71,7 +78,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (sessao && s === 'online') {
         try {
           const atualizado = await authService.me();
-          if (ativo && (atualizado.id !== sessao.usuario.id || atualizado.nome !== sessao.usuario.nome)) {
+          if (ativo && mudouNoServidor(sessao.usuario, atualizado)) {
             setUsuario(atualizado);
           }
         } catch {
@@ -130,6 +137,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [token]);
 
+  const trocarSenha = useCallback(async (troca: TrocaSenha) => {
+    setUsuario(await authService.trocarSenha(troca));
+  }, []);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       usuario,
@@ -142,8 +153,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       login,
       logout,
       refreshUser,
+      trocarSenha,
     }),
-    [usuario, token, isRestaurando, isLoading, statusSessao, origemSessao, login, logout, refreshUser]
+    [usuario, token, isRestaurando, isLoading, statusSessao, origemSessao, login, logout, refreshUser, trocarSenha]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

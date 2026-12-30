@@ -21,6 +21,40 @@ const arrayOuVazio = (val: unknown): string[] => {
   return [];
 };
 
+/** Campos de foto do backend e onde cada um fica no formulário. */
+const CAMPOS_FOTO: ReadonlyArray<[string, (f: FormularioVistoria) => string[] | string | undefined]> = [
+  ['imagemLocalizacao', (f) => f.caracteristicasImovel?.imagemLocalizacao],
+  ['imagemPrincipaisCausas', (f) => f.caracteristicasImovel?.imagemPrincipaisCausas],
+  ['imagemPiso', (f) => f.padraoConstrutivo?.imagemPiso],
+  ['imagemSituacaoPiso', (f) => f.padraoConstrutivo?.imagemSituacaoPiso],
+  ['imagemEstrutura', (f) => f.estrutura?.imagemEstrutura],
+  ['imagemVedacao', (f) => f.estrutura?.imagemVedacao],
+  ['imagemSituacaoParede', (f) => f.estrutura?.imagemSituacaoParede],
+  ['imagemRevestimentoExterno', (f) => f.revestimentos?.imagemRevestimentoExterno],
+  ['imagemRevestimentoInterno', (f) => f.revestimentos?.imagemRevestimentoInterno],
+  ['imagemCobertura', (f) => f.revestimentos?.imagemCobertura],
+  ['imagemConservacaoCobertura', (f) => f.conservacao?.imagemConservacaoCobertura],
+  ['imagemConservacaoEdificacao', (f) => f.conservacao?.imagemConservacaoEdificacao],
+  ['imagemInstalacaoEletrica', (f) => f.conservacao?.imagemInstalacaoEletrica],
+  ['imagemSanitario', (f) => f.conservacao?.imagemSanitario],
+  ['imagemDestinoEsgoto', (f) => f.destinos?.imagemDestinoEsgoto],
+  ['imagemDestinoAguasServidas', (f) => f.destinos?.imagemDestinoAguasServidas],
+  ['imagemDestinoLixo', (f) => f.destinos?.imagemDestinoLixo],
+  ['imagemParede', (f) => f.intervencoes?.imagemParede],
+  ['imagemCoberta', (f) => f.intervencoes?.imagemCoberta],
+  ['imagemIndicacaoAtuacao', (f) => f.intervencoes?.imagemIndicacaoAtuacao],
+  ['imagemIndicacaoDemolicao', (f) => f.intervencoes?.imagemIndicacaoDemolicao],
+  ['imagemPisoIntervencao', (f) => f.intervencoes?.imagemPiso],
+  ['imagemMotivoRemocao', (f) => f.remocao?.imagemMotivoRemocao],
+  ['imagemEncaminhamentos', (f) => f.remocao?.imagemEncaminhamentos],
+];
+
+/**
+ * Todos os campos de foto. Um campo sem fotos não vai no payload; numa
+ * correção, o envio usa esta lista para limpar no servidor o campo esvaziado.
+ */
+export const CAMPOS_FOTO_BACKEND: readonly string[] = CAMPOS_FOTO.map(([campo]) => campo);
+
 /**
  * Monta o JSON esperado por `POST /api/formularios`.
  * Os campos de escolha já estão guardados como códigos do backend
@@ -127,39 +161,15 @@ export const mapearFormularioParaBackend = (
   }
 
   // Imagens (sempre enviadas como array para suportar múltiplas fotos por campo)
-  const adicionarImagem = (campo: string, valor?: string[] | string) => {
+  for (const [campo, ler] of CAMPOS_FOTO) {
+    const valor = ler(formulario);
     const lista = (Array.isArray(valor) ? valor : valor ? [valor] : [])
       .map((item) => item.trim())
       .filter(Boolean);
     if (lista.length > 0) {
       payload[campo] = lista;
     }
-  };
-
-  adicionarImagem('imagemLocalizacao', caracteristicasImovel?.imagemLocalizacao);
-  adicionarImagem('imagemPrincipaisCausas', caracteristicasImovel?.imagemPrincipaisCausas);
-  adicionarImagem('imagemPiso', padraoConstrutivo?.imagemPiso);
-  adicionarImagem('imagemSituacaoPiso', padraoConstrutivo?.imagemSituacaoPiso);
-  adicionarImagem('imagemEstrutura', estrutura?.imagemEstrutura);
-  adicionarImagem('imagemVedacao', estrutura?.imagemVedacao);
-  adicionarImagem('imagemSituacaoParede', estrutura?.imagemSituacaoParede);
-  adicionarImagem('imagemRevestimentoExterno', revestimentos?.imagemRevestimentoExterno);
-  adicionarImagem('imagemRevestimentoInterno', revestimentos?.imagemRevestimentoInterno);
-  adicionarImagem('imagemCobertura', revestimentos?.imagemCobertura);
-  adicionarImagem('imagemConservacaoCobertura', conservacao?.imagemConservacaoCobertura);
-  adicionarImagem('imagemConservacaoEdificacao', conservacao?.imagemConservacaoEdificacao);
-  adicionarImagem('imagemInstalacaoEletrica', conservacao?.imagemInstalacaoEletrica);
-  adicionarImagem('imagemSanitario', conservacao?.imagemSanitario);
-  adicionarImagem('imagemDestinoEsgoto', destinos?.imagemDestinoEsgoto);
-  adicionarImagem('imagemDestinoAguasServidas', destinos?.imagemDestinoAguasServidas);
-  adicionarImagem('imagemDestinoLixo', destinos?.imagemDestinoLixo);
-  adicionarImagem('imagemParede', intervencoes?.imagemParede);
-  adicionarImagem('imagemCoberta', intervencoes?.imagemCoberta);
-  adicionarImagem('imagemIndicacaoAtuacao', intervencoes?.imagemIndicacaoAtuacao);
-  adicionarImagem('imagemIndicacaoDemolicao', intervencoes?.imagemIndicacaoDemolicao);
-  adicionarImagem('imagemPisoIntervencao', intervencoes?.imagemPiso);
-  adicionarImagem('imagemMotivoRemocao', remocao?.imagemMotivoRemocao);
-  adicionarImagem('imagemEncaminhamentos', remocao?.imagemEncaminhamentos);
+  }
 
   if (observacao) {
     payload.observacoes = textoOuNull(observacao.observacoes);

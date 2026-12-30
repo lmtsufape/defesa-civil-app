@@ -36,6 +36,14 @@ class AutenticidadeAssinaturaTest extends TestCase
         ]);
     }
 
+    /** Quem homologa (papel chefia) é o administrador. */
+    private function criarAdministrador(string $name, string $email, string $password): User
+    {
+        $admin = $this->criarUsuario($name, $email, $password);
+        $admin->forceFill(['perfil' => User::PERFIL_ADMINISTRADOR])->save();
+        return $admin;
+    }
+
     private function criarFormulario(User $user, array $overrides = []): Formulario
     {
         return Formulario::create(array_merge([
@@ -151,7 +159,9 @@ class AutenticidadeAssinaturaTest extends TestCase
 
         $this->assertMatchesRegularExpression('/^DC-\d{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/', $codigo);
         $this->assertSame(64, strlen($hash));
-        $this->assertStringEndsWith("/api/validar/{$codigo}", $response->json('autenticidade.validacao_url'));
+        // O QR code do PDF abre a página pública, não o JSON da API.
+        $this->assertStringEndsWith("/validar/{$codigo}", $response->json('autenticidade.validacao_url'));
+        $this->assertStringNotContainsString('/api/', $response->json('autenticidade.validacao_url'));
 
         $this->putJson("/api/formularios/{$formulario->id}", [
             'grau_risco' => ['R1 Baixo'],
@@ -160,6 +170,12 @@ class AutenticidadeAssinaturaTest extends TestCase
         $this->patchJson("/api/formularios/{$formulario->id}", [
             'observacoes' => 'Tentativa de edição parcial',
         ])->assertForbidden();
+
+        // O 403 não basta: nada pode ter sido gravado antes da recusa.
+        $lacrado = $formulario->fresh();
+        $this->assertSame(['R3 Alto'], $lacrado->grau_risco);
+        $this->assertSame('Trinca diagonal na parede dos fundos.', $lacrado->observacoes);
+        $this->assertTrue(app(AutenticidadeService::class)->verificarIntegridade($lacrado));
 
         $this->deleteJson("/api/formularios/{$formulario->id}")->assertForbidden();
         $this->postJson("/api/formularios/{$formulario->id}/fotos", [])->assertForbidden();
@@ -238,8 +254,8 @@ class AutenticidadeAssinaturaTest extends TestCase
     public function test_chefia_homologa_vistoria_acessa_assinaturas_e_impede_auto_homologacao_e_duplicidade(): void
     {
         $analista = $this->criarUsuario('Paulo Agente', 'paulo@defesacivil.pe.gov.br');
-        $chefia1 = $this->criarUsuario('Maria Gerente', 'chefia1@defesacivil.pe.gov.br', 'chefia123');
-        $chefia2 = $this->criarUsuario('João Coordenador', 'chefia2@defesacivil.pe.gov.br', 'chefia456');
+        $chefia1 = $this->criarAdministrador('Maria Gerente', 'chefia1@defesacivil.pe.gov.br', 'chefia123');
+        $chefia2 = $this->criarAdministrador('João Coordenador', 'chefia2@defesacivil.pe.gov.br', 'chefia456');
         $formulario = $this->criarFormulario($analista);
 
         Sanctum::actingAs($chefia1);
@@ -289,6 +305,8 @@ class AutenticidadeAssinaturaTest extends TestCase
             'papel' => Assinatura::PAPEL_CHEFIA,
         ])->assertStatus(409);
 
+        // Outro vistoriador não vê a vistoria do colega.
+        Sanctum::actingAs($this->criarUsuario('Outro Agente', 'outro@defesacivil.pe.gov.br'));
         $this->getJson("/api/formularios/{$formulario->id}/assinaturas")
             ->assertNotFound();
 
@@ -342,7 +360,7 @@ class AutenticidadeAssinaturaTest extends TestCase
     public function test_detecta_adulteracao_em_campos_fotos_e_tabela_assinaturas_e_bloqueia_homologacao(): void
     {
         $analista = $this->criarUsuario('Paulo Agente', 'paulo@defesacivil.pe.gov.br');
-        $chefia = $this->criarUsuario('Maria Gerente', 'chefia@defesacivil.pe.gov.br', 'chefia123');
+        $chefia = $this->criarAdministrador('Maria Gerente', 'chefia@defesacivil.pe.gov.br', 'chefia123');
         $formulario = $this->criarFormulario($analista, [
             'fotos' => ['imagemPiso' => 'vistorias/fotos/piso.jpg'],
         ]);
@@ -517,7 +535,7 @@ class AutenticidadeAssinaturaTest extends TestCase
     public function test_retificacao_assinada_gera_novo_codigo_e_coexiste_com_original(): void
     {
         $analista = $this->criarUsuario('Paulo Agente', 'paulo@defesacivil.pe.gov.br');
-        $chefia = $this->criarUsuario('Maria Gerente', 'chefia@defesacivil.pe.gov.br', 'chefia123');
+        $chefia = $this->criarAdministrador('Maria Gerente', 'chefia@defesacivil.pe.gov.br', 'chefia123');
         $formulario = $this->criarFormulario($analista);
 
         Sanctum::actingAs($analista);
@@ -570,7 +588,7 @@ class AutenticidadeAssinaturaTest extends TestCase
     public function test_listagem_de_assinaturas_em_rascunho_assinado_e_homologado(): void
     {
         $analista = $this->criarUsuario('Paulo Agente', 'paulo@defesacivil.pe.gov.br');
-        $chefia = $this->criarUsuario('Maria Gerente', 'chefia@defesacivil.pe.gov.br', 'chefia123');
+        $chefia = $this->criarAdministrador('Maria Gerente', 'chefia@defesacivil.pe.gov.br', 'chefia123');
         $formulario = $this->criarFormulario($analista);
 
         Sanctum::actingAs($analista);
@@ -606,5 +624,100 @@ class AutenticidadeAssinaturaTest extends TestCase
             ->assertJsonPath('esta_assinado', true)
             ->assertJsonPath('integro', true)
             ->assertJsonCount(2, 'assinaturas');
+    }
+
+    private function assinarComo(User $user, Formulario $formulario, string $senha = 'segredo123'): string
+    {
+        Sanctum::actingAs($user);
+
+        return $this->postJson("/api/formularios/{$formulario->id}/assinar", ['password' => $senha])
+            ->assertCreated()
+            ->json('autenticidade.codigo_verificador');
+    }
+
+    public function test_pagina_publica_mostra_documento_valido_sem_dados_pessoais(): void
+    {
+        $analista = $this->criarUsuario('Paulo Agente', 'paulo@defesacivil.pe.gov.br');
+        $formulario = $this->criarFormulario($analista);
+        $codigo = $this->assinarComo($analista, $formulario);
+
+        $this->get('/validar/' . strtolower($codigo))
+            ->assertOk()
+            ->assertSee('Documento válido')
+            ->assertSee($codigo)
+            ->assertSee('Maria d*** D*** S***', false)
+            ->assertSee('Paulo Agente')
+            ->assertSee('noindex', false)
+            ->assertDontSee('Maria das Dores Silva')
+            ->assertDontSee('Rua da Esperança');
+    }
+
+    public function test_pagina_publica_de_codigo_inexistente_responde_404(): void
+    {
+        $this->get('/validar/DC-2026-XXXX-YYYY')
+            ->assertNotFound()
+            ->assertSee('Código não encontrado');
+    }
+
+    public function test_pagina_publica_avisa_quando_os_dados_foram_alterados_depois_da_assinatura(): void
+    {
+        $analista = $this->criarUsuario('Paulo Agente', 'paulo@defesacivil.pe.gov.br');
+        $formulario = $this->criarFormulario($analista);
+        $codigo = $this->assinarComo($analista, $formulario);
+
+        DB::table('formularios')->where('id', $formulario->id)->update(['grau_risco' => json_encode(['R1 Baixo'])]);
+
+        $this->get("/validar/{$codigo}")
+            ->assertOk()
+            ->assertSee('Documento não confere')
+            ->assertDontSee('Documento válido');
+    }
+
+    public function test_pagina_publica_do_original_aponta_para_a_retificacao_assinada(): void
+    {
+        $analista = $this->criarUsuario('Paulo Agente', 'paulo@defesacivil.pe.gov.br');
+        $formulario = $this->criarFormulario($analista);
+        $codigoOriginal = $this->assinarComo($analista, $formulario);
+
+        $retificacao = Formulario::findOrFail(
+            $this->postJson("/api/formularios/{$formulario->id}/retificar")->assertCreated()->json('formulario.id')
+        );
+
+        // Retificação ainda em rascunho: o original continua sendo o documento vigente.
+        $this->get("/validar/{$codigoOriginal}")->assertDontSee('substituído por uma retificação');
+
+        $codigoRetificacao = $this->assinarComo($analista, $retificacao);
+
+        $this->get("/validar/{$codigoOriginal}")
+            ->assertSee('substituído por uma retificação')
+            ->assertSee($codigoRetificacao);
+        $this->get("/validar/{$codigoRetificacao}")
+            ->assertSee('é uma retificação')
+            ->assertSee($codigoOriginal);
+    }
+
+    public function test_link_antigo_da_api_aberto_no_navegador_leva_para_a_pagina(): void
+    {
+        $analista = $this->criarUsuario('Paulo Agente', 'paulo@defesacivil.pe.gov.br');
+        $codigo = $this->assinarComo($analista, $this->criarFormulario($analista));
+        $navegador = ['Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'];
+
+        $this->get('/api/validar/' . strtolower($codigo), $navegador)
+            ->assertRedirect("/validar/{$codigo}");
+
+        // Sistemas (e o curl, que manda */*) continuam recebendo o JSON.
+        $this->getJson("/api/validar/{$codigo}")->assertOk()->assertJsonPath('valido', true);
+        $this->get("/api/validar/{$codigo}", ['Accept' => '*/*'])->assertOk()->assertJsonPath('valido', true);
+    }
+
+    public function test_pagina_de_busca_leva_ao_codigo_digitado(): void
+    {
+        $this->get('/validar')
+            ->assertOk()
+            ->assertSee('Conferir uma vistoria');
+
+        // Digitado do papel: minúsculas e espaços não atrapalham.
+        $this->get('/validar?codigo=' . urlencode(' dc-2026-k7qp-3mzx '))
+            ->assertRedirect('/validar/DC-2026-K7QP-3MZX');
     }
 }

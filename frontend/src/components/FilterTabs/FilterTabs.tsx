@@ -10,7 +10,8 @@ export interface FilterTabsProps {
 const OPCOES: { valor: FiltroStatus; label: string }[] = [
   { valor: 'TODOS', label: 'Todos' },
   { valor: StatusVistoria.PENDENTE, label: 'Pendentes' },
-  { valor: StatusVistoria.CONCLUIDA, label: 'Concluídas' },
+  { valor: StatusVistoria.ENVIADA, label: 'A assinar' },
+  { valor: StatusVistoria.ASSINADA, label: 'Assinadas' },
 ];
 
 const FilterTabs = ({ filtroAtivo, onChange }: FilterTabsProps) => {

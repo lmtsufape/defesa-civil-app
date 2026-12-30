@@ -1,6 +1,10 @@
 import {
+  AssinaturaVistoria,
+  Autenticidade,
   FormularioVistoria,
   FORMULARIO_INICIAL_VAZIO,
+  PapelAssinatura,
+  SituacaoVistoria,
   StatusVistoria,
   Vistoria,
 } from '@/domain/entities';
@@ -9,8 +13,18 @@ import { env, ehFotoLocal } from '@/data';
 export type FormularioBackendShape = {
   id?: number | string;
   user_id?: number | string | null;
+  /** Autor, quando o servidor inclui (lista e documento do administrador). */
+  user?: { id?: number | string; name?: string } | null;
   /** Número oficial gerado pelo servidor (ex: `2026/00042`). */
   protocolo?: string | null;
+  /** `rascunho` (sem assinatura), `assinado` ou `homologado`. */
+  status?: string | null;
+  esta_assinado?: boolean;
+  chave_envio?: string | null;
+  codigo_verificador?: string | null;
+  validacao_url?: string | null;
+  assinado_em?: string | null;
+  assinaturas?: unknown;
   titular?: string;
   endereco?: string;
   numero?: string | null;
@@ -195,13 +209,21 @@ const montarEndereco = (f: FormularioBackendShape): string => {
   return [rua, textoDe(f.localidade)].filter(Boolean).join('. ');
 };
 
+/** Situação de uma vistoria que já está no servidor. */
+export const statusDoBackend = (f: FormularioBackendShape): StatusVistoria => {
+  if (f.status === 'homologado') return StatusVistoria.HOMOLOGADA;
+  if (f.status === 'assinado' || f.esta_assinado === true) return StatusVistoria.ASSINADA;
+  return StatusVistoria.ENVIADA;
+};
+
 /**
  * Converte um formulário no formato do backend (resposta de
  * `GET /formularios` ou payload guardado na fila) para o card da Home.
+ * Sem `status`, usa o que o servidor informou.
  */
 export const mapearFormularioParaVistoria = (
   raw: unknown,
-  opcoes: { id: string; status: StatusVistoria; protocolo?: string }
+  opcoes: { id: string; status?: StatusVistoria; protocolo?: string }
 ): Vistoria | null => {
   if (!raw || typeof raw !== 'object') return null;
   const f = raw as FormularioBackendShape;
@@ -212,8 +234,56 @@ export const mapearFormularioParaVistoria = (
     endereco: montarEndereco(f),
     // O número oficial vem do servidor; o app não inventa um (vazio = ainda sem número).
     protocolo: opcoes.protocolo ?? textoDe(f.protocolo),
-    status: opcoes.status,
+    status: opcoes.status ?? statusDoBackend(f),
     dataCriacao: data,
     agenteResponsavelId: f.user_id != null ? String(f.user_id) : undefined,
+    agenteResponsavelNome: textoDe(f.user?.name) || undefined,
+    chaveEnvio: textoDe(f.chave_envio) || undefined,
+  };
+};
+
+/** Situação de uma vistoria do servidor para a tela do documento (status, lacre e autor). */
+export const mapearSituacao = (raw: unknown): SituacaoVistoria => {
+  const f = (raw && typeof raw === 'object' ? raw : {}) as FormularioBackendShape;
+  return {
+    status: statusDoBackend(f),
+    protocolo: textoDe(f.protocolo),
+    autenticidade: mapearAutenticidade(f),
+    donoId: f.user_id != null ? String(f.user_id) : undefined,
+    autorNome: textoDe(f.user?.name) || undefined,
+  };
+};
+
+const PAPEIS: readonly PapelAssinatura[] = ['analista_tecnico', 'chefia_gerente'];
+
+const mapearAssinatura = (raw: unknown): AssinaturaVistoria | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const a = raw as Record<string, unknown>;
+  const papel = PAPEIS.find((p) => p === a.papel);
+  const assinadoEm = new Date(textoDe(a.assinado_em));
+  if (!papel || Number.isNaN(assinadoEm.getTime())) return null;
+  return {
+    papel,
+    nomeAssinante: textoDe(a.nome_assinante),
+    cargo: textoDe(a.cargo),
+    matricula: textoDe(a.matricula),
+    assinadoEm,
+  };
+};
+
+/** Lacre da vistoria assinada (`null` enquanto ela não foi assinada). */
+export const mapearAutenticidade = (raw: unknown): Autenticidade | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const f = raw as FormularioBackendShape;
+  const codigoVerificador = textoDe(f.codigo_verificador);
+  const assinadoEm = new Date(textoDe(f.assinado_em));
+  if (!codigoVerificador || Number.isNaN(assinadoEm.getTime())) return null;
+  return {
+    codigoVerificador,
+    validacaoUrl: textoDe(f.validacao_url),
+    assinadoEm,
+    assinaturas: (Array.isArray(f.assinaturas) ? f.assinaturas : [])
+      .map(mapearAssinatura)
+      .filter((a): a is AssinaturaVistoria => !!a),
   };
 };

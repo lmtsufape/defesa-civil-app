@@ -33,6 +33,27 @@ class UserFactory extends Factory
         ];
     }
 
+    public function administrador(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'perfil' => User::PERFIL_ADMINISTRADOR,
+        ]);
+    }
+
+    public function desativado(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'ativo' => false,
+        ]);
+    }
+
+    public function comSenhaTemporaria(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'deve_trocar_senha' => true,
+        ]);
+    }
+
     /**
      * Indicate that the model's email address should be unverified.
      */

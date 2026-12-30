@@ -43,6 +43,46 @@ class FormularioChaveEnvioTest extends TestCase
         $this->assertSame(1, Formulario::count());
     }
 
+    /**
+     * O primeiro envio chegou, mas a resposta se perdeu; o agente corrigiu a
+     * vistoria na fila antes do reenvio. A correção não pode ser descartada.
+     */
+    public function test_reenvio_com_a_mesma_chave_aplica_os_dados_corrigidos(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+
+        $id = $this->postJson('/api/formularios', $this->dadosBasicos(['chave_envio' => self::CHAVE]))
+            ->assertStatus(201)
+            ->json('formulario.id');
+
+        $this->postJson('/api/formularios', $this->dadosBasicos([
+            'chave_envio' => self::CHAVE,
+            'titular'     => 'Maria da Silva Santos',
+        ]))
+            ->assertStatus(200)
+            ->assertJsonPath('formulario.id', $id)
+            ->assertJsonPath('formulario.titular', 'Maria da Silva Santos');
+
+        $this->assertSame(1, Formulario::count());
+        $this->assertSame('Maria da Silva Santos', Formulario::findOrFail($id)->titular);
+    }
+
+    public function test_reenvio_de_vistoria_ja_assinada_e_recusado_sem_alterar(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+
+        $id = $this->postJson('/api/formularios', $this->dadosBasicos(['chave_envio' => self::CHAVE]))
+            ->json('formulario.id');
+        Formulario::whereKey($id)->update(['status' => Formulario::STATUS_ASSINADO]);
+
+        $this->postJson('/api/formularios', $this->dadosBasicos([
+            'chave_envio' => self::CHAVE,
+            'titular'     => 'Outro Nome',
+        ]))->assertStatus(409);
+
+        $this->assertSame('Maria da Silva', Formulario::findOrFail($id)->titular);
+    }
+
     public function test_mesma_chave_de_usuarios_diferentes_cria_formularios_separados(): void
     {
         Sanctum::actingAs(User::factory()->create());

@@ -83,10 +83,13 @@ export class RascunhoService {
   /**
    * Fotos do aparelho usadas por algum rascunho (de qualquer agente), para a
    * limpeza de fotos sem uso não apagar as fotos de um formulário em andamento.
+   * `exceto`: rascunho que não conta (o do formulário que acabou de ser enviado).
    */
-  async referenciasFotosLocais(): Promise<string[]> {
+  async referenciasFotosLocais(exceto?: { userId: string; vistoriaId: string | null }): Promise<string[]> {
     const store = await localDb.rascunhos();
+    const chaveIgnorada = exceto ? chaveDe(exceto.userId, exceto.vistoriaId) : null;
     return (await store.getAll())
+      .filter((linha) => linha.chave !== chaveIgnorada)
       .flatMap((linha) => extrairFotosFormulario(mesclarComPadrao(linha.payload)))
       .map((foto) => foto.url)
       .filter(ehFotoLocal);

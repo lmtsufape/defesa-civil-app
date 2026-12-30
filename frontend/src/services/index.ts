@@ -2,6 +2,8 @@ export * from './AuthService';
 export * from './VistoriaService';
 export * from './FormularioService';
 export * from './EnvioFormularioService';
+export * from './AssinaturaService';
+export * from './UsuarioService';
 export * from './RascunhoService';
 export * from './FotoService';
 export * from './sincronizacao';

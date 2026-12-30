@@ -59,6 +59,9 @@ const classificarFalha = (erro: unknown): Decisao => {
   const { status } = erro;
   if (status === 0) return 'parar-offline';
   if (status === 401 || status === 419) return 'parar-sessao';
+  // Senha temporária ainda não trocada: o servidor recusa tudo, mas a vistoria
+  // não tem culpa. Volta a ser enviada depois da troca.
+  if (status === 403 && erro.code === 'troca_de_senha_obrigatoria') return 'parar-sessao';
   if (status === 408 || status === 429 || status >= 500) return 'reenviar';
   // Demais 4xx (422 validação, 403, 404…): reenviar não muda o resultado.
   return 'erro-definitivo';
@@ -73,6 +76,10 @@ export class SyncEngine {
   private usuarioAtual: string | null = null;
   private agendado: ReturnType<typeof setTimeout> | null = null;
   private readonly agora: () => number;
+  /** Itens fora do envio por enquanto (abertos no formulário), com quantas reservas cada um tem. */
+  private readonly reservados = new Map<string, number>();
+  /** Item que está sendo enviado agora, para quem for reservá-lo esperar o fim. */
+  private emEnvio: { id: string; fim: Promise<void> } | null = null;
 
   constructor(private readonly deps: SyncEngineDeps) {
     this.agora = deps.agora ?? Date.now;
@@ -85,6 +92,28 @@ export class SyncEngine {
    */
   definirUsuario(userId: string | null): void {
     this.usuarioAtual = userId;
+  }
+
+  /**
+   * Tira um item do envio automático enquanto ele está aberto no formulário:
+   * a versão corrigida vai substituí-lo, e enviar a antiga ao mesmo tempo
+   * criaria uma duplicata ou desfaria a correção. Se o item está sendo
+   * enviado agora, espera esse envio terminar.
+   *
+   * Retorna a função que devolve o item ao envio automático.
+   */
+  async reservar(id: string): Promise<() => void> {
+    this.reservados.set(id, (this.reservados.get(id) ?? 0) + 1);
+    let liberado = false;
+    const liberar = () => {
+      if (liberado) return;
+      liberado = true;
+      const restantes = (this.reservados.get(id) ?? 1) - 1;
+      if (restantes > 0) this.reservados.set(id, restantes);
+      else this.reservados.delete(id);
+    };
+    if (this.emEnvio?.id === id) await this.emEnvio.fim;
+    return liberar;
   }
 
   /** Registra quem sabe enviar os itens de uma entidade (ex: `vistorias`). */
@@ -147,6 +176,12 @@ export class SyncEngine {
     resultado.total = itens.length;
 
     for (const item of itens) {
+      // Conferido a cada item: a rodada pode durar minutos (fotos), e nesse
+      // meio tempo o item pode ter sido aberto no formulário, ou outro agente
+      // pode ter entrado (o envio iria com o token dele).
+      if (this.reservados.has(item.id)) continue;
+      if (item.userId && item.userId !== this.usuarioAtual) continue;
+
       const registro = { id: item.id, entity: item.entity, operation: item.operation };
       const handler = this.handlers.get(item.entity);
       if (!handler) {
@@ -159,6 +194,8 @@ export class SyncEngine {
         resultado.interrompidoPor = 'sem-handler';
         break;
       }
+      let terminarEnvio: () => void = () => undefined;
+      this.emEnvio = { id: item.id, fim: new Promise<void>((resolve) => (terminarEnvio = resolve)) };
       try {
         await handler(item);
         await fila.remove(item.id);
@@ -188,6 +225,9 @@ export class SyncEngine {
         });
         resultado.falhas++;
         resultado.items.push({ ...registro, sucesso: false, erro: mensagemParaAgente(erro) });
+      } finally {
+        this.emEnvio = null;
+        terminarEnvio();
       }
     }
 

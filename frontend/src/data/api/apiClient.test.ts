@@ -35,6 +35,15 @@ describe('apiClient — sessão expirada (401)', () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
+  it('repassa o code que o servidor manda no erro', async () => {
+    responder(403, { message: 'Troque a senha.', code: 'troca_de_senha_obrigatoria' });
+
+    await expect(apiClient.get('/formularios')).rejects.toMatchObject({
+      status: 403,
+      code: 'troca_de_senha_obrigatoria',
+    });
+  });
+
   it('não avisa em outros erros', async () => {
     responder(422, { message: 'Erro de validação.' });
 

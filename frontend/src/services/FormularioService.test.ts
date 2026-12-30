@@ -238,23 +238,37 @@ describe('mapearFormularioParaVistoria', () => {
   };
 
   it('monta o card da Home a partir do formulário enviado', () => {
-    expect(
-      mapearFormularioParaVistoria(doBackend, { id: '8', status: StatusVistoria.CONCLUIDA })
-    ).toEqual({
+    expect(mapearFormularioParaVistoria(doBackend, { id: '8' })).toEqual({
       id: '8',
       nomeSolicitante: 'João da Silva',
       endereco: 'Rua das Flores, 123. Bairro São João',
       protocolo: '2026/00008',
-      status: StatusVistoria.CONCLUIDA,
+      status: StatusVistoria.ENVIADA,
       dataCriacao: new Date('2026-09-28T21:12:00.000000Z'),
       agenteResponsavelId: '2',
     });
   });
 
+  it('usa a situação informada pelo servidor (rascunho, assinado, homologado)', () => {
+    const statusDe = (extra: Record<string, unknown>) =>
+      mapearFormularioParaVistoria({ ...doBackend, ...extra }, { id: '8' })?.status;
+
+    expect(statusDe({ status: 'rascunho' })).toBe(StatusVistoria.ENVIADA);
+    expect(statusDe({ status: 'assinado' })).toBe(StatusVistoria.ASSINADA);
+    expect(statusDe({ status: 'homologado' })).toBe(StatusVistoria.HOMOLOGADA);
+    // Lacrada mesmo se o status vier desatualizado.
+    expect(statusDe({ status: 'rascunho', esta_assinado: true })).toBe(StatusVistoria.ASSINADA);
+  });
+
+  it('guarda a chave de envio, que liga a vistoria ao item da fila que a criou', () => {
+    const card = mapearFormularioParaVistoria({ ...doBackend, chave_envio: 'abc' }, { id: '8' });
+    expect(card?.chaveEnvio).toBe('abc');
+  });
+
   it('não monta protocolo no app quando o servidor não mandou um', () => {
     const card = mapearFormularioParaVistoria(
       { ...doBackend, protocolo: undefined },
-      { id: '8', status: StatusVistoria.CONCLUIDA }
+      { id: '8' }
     );
     expect(card?.protocolo).toBe('');
   });
@@ -277,7 +291,7 @@ describe('mapearFormularioParaVistoria', () => {
   it('usa a data de criação quando não há preenchido_em', () => {
     const card = mapearFormularioParaVistoria(
       { ...doBackend, preenchido_em: null },
-      { id: '8', status: StatusVistoria.CONCLUIDA }
+      { id: '8' }
     );
     expect(card?.dataCriacao).toEqual(new Date('2026-10-07T02:25:56.000000Z'));
   });

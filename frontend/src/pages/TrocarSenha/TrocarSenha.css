@@ -1,0 +1,47 @@
+.trocar-senha-page {
+  --background: var(--app-gray-300);
+}
+
+.trocar-senha-content {
+  --background: var(--app-gray-300);
+}
+
+.trocar-senha-painel {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: clamp(2rem, 8vw, 3.5rem) 1.25rem 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.trocar-senha-cabecalho__titulo {
+  margin: 0 0 0.5rem;
+  font-size: clamp(1.5rem, 5vw, 1.85rem);
+  font-weight: 800;
+  color: var(--app-gray-900);
+}
+
+.trocar-senha-cabecalho__texto {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--app-gray-700);
+}
+
+.trocar-senha-sair {
+  align-self: center;
+  background: none;
+  border: none;
+  padding: 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--app-gray-700);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.trocar-senha-sair:disabled {
+  opacity: 0.5;
+}

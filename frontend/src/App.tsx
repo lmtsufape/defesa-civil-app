@@ -5,6 +5,11 @@ import Home from './pages/Home';
 import Login from './pages/Login';
 import FormularioVistoria from './pages/FormularioVistoria';
 import VisualizacaoVistoria from './pages/VisualizacaoVistoria';
+import TrocarSenha from './pages/TrocarSenha';
+import Perfil from './pages/Perfil';
+import Usuarios from './pages/Usuarios';
+import Homologacoes from './pages/Homologacoes';
+import { ehAdministrador } from './domain/entities';
 import { AuthProvider, useAuthStore } from './store';
 import { iniciarSincronizacao } from './services';
 import { ErroInesperado, Loading } from './components';
@@ -61,8 +66,27 @@ interface RotaProtegidaProps {
  * />
  */
 const RotaProtegida = ({ children }: RotaProtegidaProps) => {
-  const { isAutenticado } = useAuthStore();
-  return isAutenticado ? <>{children}</> : <Navigate to="/login" replace />;
+  const { isAutenticado, usuario } = useAuthStore();
+  if (!isAutenticado) return <Navigate to="/login" replace />;
+  // Senha temporária: o servidor recusa o resto até a troca.
+  if (usuario?.deveTrocarSenha) return <Navigate to="/trocar-senha" replace />;
+  return <>{children}</>;
+};
+
+/** Telas do administrador. Esconder a rota é conforto: quem confere é o servidor. */
+const RotaAdministrador = ({ children }: RotaProtegidaProps) => {
+  const { usuario } = useAuthStore();
+  return (
+    <RotaProtegida>{ehAdministrador(usuario) ? children : <Navigate to="/home" replace />}</RotaProtegida>
+  );
+};
+
+/** Só existe enquanto a senha temporária não foi trocada. */
+const RotaTrocaSenha = ({ children }: RotaProtegidaProps) => {
+  const { isAutenticado, usuario } = useAuthStore();
+  if (!isAutenticado) return <Navigate to="/login" replace />;
+  if (!usuario?.deveTrocarSenha) return <Navigate to="/home" replace />;
+  return <>{children}</>;
 };
 
 /**
@@ -89,7 +113,11 @@ const RotaPublica = ({ children }: RotaProtegidaProps) => {
  * | Caminho   | Acesso        | Página       |
  * |-----------|---------------|--------------|
  * | `/login`  | Pública (bloqueia se logado) | Login  |
+ * | `/trocar-senha` | Só com senha temporária | TrocarSenha |
  * | `/home`   | Protegida     | Home         |
+ * | `/perfil` | Protegida     | Perfil       |
+ * | `/usuarios` | Só administrador | Usuarios |
+ * | `/homologacoes` | Só administrador | Homologacoes |
  * | `/`       | Redirecionador inteligente  | RedirectorInicial |
  *
  * Para adicionar NOVA rota (ex: "/vistorias"):
@@ -110,11 +138,43 @@ const AppRotas = () => {
           }
         />
         <Route
+          path="/trocar-senha"
+          element={
+            <RotaTrocaSenha>
+              <TrocarSenha />
+            </RotaTrocaSenha>
+          }
+        />
+        <Route
           path="/home"
           element={
             <RotaProtegida>
               <Home />
             </RotaProtegida>
+          }
+        />
+        <Route
+          path="/perfil"
+          element={
+            <RotaProtegida>
+              <Perfil />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/usuarios"
+          element={
+            <RotaAdministrador>
+              <Usuarios />
+            </RotaAdministrador>
+          }
+        />
+        <Route
+          path="/homologacoes"
+          element={
+            <RotaAdministrador>
+              <Homologacoes />
+            </RotaAdministrador>
           }
         />
         <Route
@@ -162,14 +222,16 @@ const RedirectorInicial = () => {
 /**
  * Liga a sincronização automática da fila offline enquanto houver um
  * usuário logado, e a desliga no logout (a API exige o token do usuário).
+ * Com a senha temporária ainda não trocada, o servidor recusaria os envios.
  */
 const SincronizacaoAutomatica = () => {
   const { isAutenticado, usuario } = useAuthStore();
   const usuarioId = usuario?.id;
+  const deveTrocarSenha = usuario?.deveTrocarSenha ?? false;
   useEffect(() => {
-    if (!isAutenticado || !usuarioId) return;
+    if (!isAutenticado || !usuarioId || deveTrocarSenha) return;
     return iniciarSincronizacao(usuarioId);
-  }, [isAutenticado, usuarioId]);
+  }, [isAutenticado, usuarioId, deveTrocarSenha]);
   return null;
 };
 

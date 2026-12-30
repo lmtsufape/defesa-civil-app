@@ -22,6 +22,8 @@ export interface LocalSyncQueueRow {
   nextAttemptAt: number;
   /** Agente dono do item. `undefined` em itens criados antes da migração 006. */
   userId?: string;
+  /** Em `update`: id no servidor do registro alterado. */
+  targetId?: string;
 }
 
 /** Formulário em preenchimento (ainda não salvo na fila nem enviado). */
@@ -71,6 +73,7 @@ type SyncQueueSqlRow = {
   status: SyncQueueStatus | null;
   nextAttemptAt: number | null;
   userId: string | null;
+  targetId: string | null;
 };
 
 type RascunhoSqlRow = {
@@ -99,6 +102,7 @@ const queueRowFromSql = (row: SyncQueueSqlRow): LocalSyncQueueRow => ({
   status: row.status ?? 'pendente',
   nextAttemptAt: row.nextAttemptAt ?? 0,
   userId: row.userId ?? undefined,
+  targetId: row.targetId ?? undefined,
 });
 
 const rascunhoFromSql = (row: RascunhoSqlRow): LocalRascunhoRow => ({
@@ -159,10 +163,11 @@ export const localDb = {
           status: 'pendente',
           nextAttemptAt: 0,
           userId: value.userId,
+          targetId: value.targetId,
         };
         await db.run(
-          'INSERT OR REPLACE INTO sync_queue (id, entity, operation, payload, createdAt, attempts, lastError, status, nextAttemptAt, userId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);',
-          [row.id, row.entity, row.operation, JSON.stringify(row.payload), row.createdAt, row.attempts, row.lastError ?? null, row.status, row.nextAttemptAt, row.userId ?? null]
+          'INSERT OR REPLACE INTO sync_queue (id, entity, operation, payload, createdAt, attempts, lastError, status, nextAttemptAt, userId, targetId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);',
+          [row.id, row.entity, row.operation, JSON.stringify(row.payload), row.createdAt, row.attempts, row.lastError ?? null, row.status, row.nextAttemptAt, row.userId ?? null, row.targetId ?? null]
         );
         return row;
       },
@@ -172,8 +177,8 @@ export const localDb = {
         if (!existingRow) return null;
         const next: LocalSyncQueueRow = { ...queueRowFromSql(existingRow), ...patch };
         await db.run(
-          'UPDATE sync_queue SET entity = ?, operation = ?, payload = ?, createdAt = ?, attempts = ?, lastError = ?, status = ?, nextAttemptAt = ?, userId = ? WHERE id = ?;',
-          [next.entity, next.operation, JSON.stringify(next.payload), next.createdAt, next.attempts, next.lastError ?? null, next.status, next.nextAttemptAt, next.userId ?? null, id]
+          'UPDATE sync_queue SET entity = ?, operation = ?, payload = ?, createdAt = ?, attempts = ?, lastError = ?, status = ?, nextAttemptAt = ?, userId = ?, targetId = ? WHERE id = ?;',
+          [next.entity, next.operation, JSON.stringify(next.payload), next.createdAt, next.attempts, next.lastError ?? null, next.status, next.nextAttemptAt, next.userId ?? null, next.targetId ?? null, id]
         );
         return next;
       },

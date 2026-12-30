@@ -15,7 +15,7 @@ import {
   VistoriaCard,
 } from '@/components';
 import { useAuthStore } from '@/store/useAuthStore';
-import { ETAPAS_FORMULARIO, Vistoria } from '@/domain/entities';
+import { ehAdministrador, ETAPAS_FORMULARIO, Vistoria } from '@/domain/entities';
 import { useVistoriasHome } from '@/hooks';
 import { Rascunho } from '@/services';
 import './Home.css';
@@ -23,6 +23,8 @@ import './Home.css';
 const Home = () => {
   const router = useIonRouter();
   const { usuario, logout, isLoading: isLoggingOut } = useAuthStore();
+  // O administrador vê as vistorias de todos os agentes (o servidor manda todas).
+  const admin = ehAdministrador(usuario);
 
   const {
     vistoriasFiltradas,
@@ -36,7 +38,7 @@ const Home = () => {
     isAtualizando,
     rascunhos,
     descartarRascunho,
-  } = useVistoriasHome(usuario?.id);
+  } = useVistoriasHome(usuario?.id, { deTodosOsAgentes: admin });
   const [modalLogoutAberto, setModalLogoutAberto] = useState(false);
   const [rascunhoParaDescartar, setRascunhoParaDescartar] = useState<Rascunho | null>(null);
 
@@ -91,7 +93,12 @@ const Home = () => {
       <IonContent scrollY className="home-content">
         <section className="home-topo">
           <div className="home-topo__linha-superior">
-            <UserHeader nome={usuario?.nome || 'Agente'} />
+            <UserHeader
+              nome={usuario?.nome || 'Agente'}
+              prefixo={admin ? 'Adm.' : undefined}
+              onClick={() => router.push('/perfil', 'forward', 'push')}
+              ariaLabel="Abrir meu perfil"
+            />
             <button
               type="button"
               className="home-topo__btn-logout"
@@ -105,21 +112,35 @@ const Home = () => {
 
           <div className="home-topo__corpo">
             <div className="home-topo__info">
-              <h1 className="home-topo__titulo">Minhas Vistorias</h1>
+              <h1 className="home-topo__titulo">{admin ? 'Todas as Vistorias' : 'Minhas Vistorias'}</h1>
               <p className="home-topo__sub">
-                Acompanhe seus atendimentos e continue de onde parou
+                {admin
+                  ? 'Acompanhe os atendimentos de todos os agentes e homologue os assinados'
+                  : 'Acompanhe seus atendimentos e continue de onde parou'}
               </p>
             </div>
 
-            <Button
-              variant="primary"
-              size="md"
-              leftIcon={<PlusIcon />}
-              className="home-topo__btn-nova"
-              onClick={handleNovaVistoria}
-            >
-              Nova Vistoria
-            </Button>
+            <div className="home-topo__acoes">
+              <Button
+                variant="primary"
+                size="md"
+                leftIcon={<PlusIcon />}
+                className="home-topo__btn-nova"
+                onClick={handleNovaVistoria}
+              >
+                Nova Vistoria
+              </Button>
+              {admin && (
+                <Button
+                  variant="outline"
+                  size="md"
+                  className="home-topo__btn-homologacoes"
+                  onClick={() => router.push('/homologacoes', 'forward', 'push')}
+                >
+                  Homologações
+                </Button>
+              )}
+            </div>
           </div>
 
           <StatsBadge contagem={contagem} />
@@ -177,6 +198,7 @@ const Home = () => {
                   vistoria={v}
                   onContinuar={handleContinuar}
                   onVerDetalhes={handleVerDetalhes}
+                  deOutroAgente={admin && !!v.agenteResponsavelId && v.agenteResponsavelId !== usuario?.id}
                 />
               ))}
             </div>

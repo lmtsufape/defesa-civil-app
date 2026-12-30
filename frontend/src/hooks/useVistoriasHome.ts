@@ -14,12 +14,16 @@ import { syncEngine } from '@/sync';
 /**
  * Gerencia carregamento, filtragem, busca e atualização automática (via fila
  * de sincronização) da lista de vistorias na tela Home.
+ *
+ * `deTodosOsAgentes` (administrador): a lista inclui as vistorias dos outros
+ * agentes também sem internet.
  */
-export const useVistoriasHome = (agenteId: string | undefined) => {
+export const useVistoriasHome = (agenteId: string | undefined, { deTodosOsAgentes = false } = {}) => {
   const [todasVistorias, setTodasVistorias] = useState<Vistoria[]>([]);
   const [contagem, setContagem] = useState<ContagemVistorias>({
     pendentes: 0,
-    concluidas: 0,
+    enviadas: 0,
+    assinadas: 0,
     total: 0,
   });
   const [isLoading, setIsLoading] = useState(true);
@@ -35,7 +39,9 @@ export const useVistoriasHome = (agenteId: string | undefined) => {
     if (!silencioso) setIsLoading(true);
     try {
       const [lista, rascunhosDoAgente] = await Promise.all([
-        listarVistorias(vistoriaService, agenteId),
+        deTodosOsAgentes
+          ? vistoriaService.listarTodas(agenteId, { deTodosOsAgentes: true })
+          : listarVistorias(vistoriaService, agenteId),
         rascunhoService.listar(agenteId).catch((e) => {
           console.warn('Não foi possível ler os rascunhos.', e);
           return [];
@@ -49,7 +55,7 @@ export const useVistoriasHome = (agenteId: string | undefined) => {
     } finally {
       if (!silencioso) setIsLoading(false);
     }
-  }, [agenteId]);
+  }, [agenteId, deTodosOsAgentes]);
 
   /**
    * Atualização manual (botão da Home): envia TUDO o que estiver na fila

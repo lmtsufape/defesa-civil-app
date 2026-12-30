@@ -1,0 +1,25 @@
+/* Painel claro: textos e bordas escuros, como no Login. */
+.troca-senha-form {
+  --app-input-bg: var(--app-white);
+  --app-text-primary: var(--app-gray-900);
+  --app-text-secondary: var(--app-gray-700);
+  --app-border-color: var(--app-slate-300);
+
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+}
+
+.troca-senha-form .app-input__field::placeholder {
+  color: var(--app-gray-400);
+}
+
+.troca-senha-form__erro {
+  background: rgba(var(--ion-color-danger-rgb), 0.12);
+  border: 1px solid rgba(var(--ion-color-danger-rgb), 0.45);
+  color: var(--app-red-700);
+  border-radius: 12px;
+  padding: 0.75rem 0.9rem;
+  font-size: 0.95rem;
+}

@@ -25,6 +25,12 @@ export type { VistoriaCardProps } from './VistoriaCard';
 export { default as ConfirmModal } from './ConfirmModal';
 export type { ConfirmModalProps } from './ConfirmModal';
 
+export { default as AssinaturaModal } from './AssinaturaModal';
+export type { AssinaturaModalProps } from './AssinaturaModal';
+
+export { default as TrocaSenhaForm } from './TrocaSenhaForm';
+export type { TrocaSenhaFormProps, ErrosTrocaSenhaForm } from './TrocaSenhaForm';
+
 export { default as StepIndicator } from './StepIndicator';
 export type { StepIndicatorProps } from './StepIndicator';
 
